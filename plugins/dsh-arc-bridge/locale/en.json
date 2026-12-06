@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "ArcDream Bridge",
+    "description": "Routes instructions to the right active workspace, searches and reads files across workspaces, and recalls shared memory. Read-only by default."
+  }
+}
