@@ -1,0 +1,13 @@
+{
+  "hubRoot": "",
+  "hubBase": "http://127.0.0.1:8799",
+  "workspaceRoot": "",
+  "recentDays": 10,
+  "maxWorkspaces": 10,
+  "excludeWorkspaces": [],
+  "workspaceNotes": {},
+  "workspaceAliases": {},
+  "memoryDbPath": "",
+  "personaCardPath": "",
+  "personaName": "助手"
+}
