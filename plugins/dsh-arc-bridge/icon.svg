@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ArcDream Bridge · ArcDream">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a1626"/>
+      <stop offset="1" stop-color="#0b2138"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c5f9e"/>
+      <stop offset="1" stop-color="#0d2f52"/>
+    </linearGradient>
+    <linearGradient id="fish" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7cc7ff"/>
+      <stop offset="1" stop-color="#4a90d9"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#sky)"/>
+  <path d="M4 42c6-3 10 3 16 0s10-3 16 0 12 3 24 0v18H4z" fill="url(#water)" opacity=".95"/>
+  <path d="M4 36h56" stroke="#38bdf8" stroke-width="1.4" opacity=".55"/>
+  <path d="M12 36c0-9 8-16 20-16s20 7 20 16" fill="none" stroke="#9fd7ff" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M8 36c2-1.6 4-1.6 6 0M50 36c2-1.6 4-1.6 6 0" fill="none" stroke="#9fd7ff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+  <path d="M22 36v-4M32 36v-7M42 36v-4" stroke="#9fd7ff" stroke-width="1.2" opacity=".7"/>
+  <g transform="translate(33 47)">
+    <path d="M-9 0c4-5 10-5 14 0-4 5-10 5-14 0z" fill="url(#fish)"/>
+    <path d="M5 0l6-4v8z" fill="url(#fish)"/>
+    <circle cx="-4" cy="-1" r="1.1" fill="#0a1626"/>
+  </g>
+  <path d="M14 50c4-1.6 8-1.6 12 0M38 52c4-1.6 8-1.6 12 0" stroke="#5fb6ef" stroke-width="1.2" fill="none" opacity=".6" stroke-linecap="round"/>
+  <circle cx="32" cy="20" r="1.6" fill="#eafdff" opacity=".9"/>
+</svg>
