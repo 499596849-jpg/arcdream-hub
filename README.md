@@ -307,7 +307,7 @@ v1.0.4 的 `dsh-xinhu-hub` 插件包内置 `locale/zh.json` / `locale/en.json`�
 
 ## DSH 插件下载
 
-- [弧梦小镇 DSH 插件 v0.4.1](https://github.com/499596849-jpg/arcdream-hub/releases/tag/town-v0.4.1)：把小鱼接进小镇，支持地图、牌桌、码头、串门、日报。
-- [弧梦互通桥 DSH 插件 v0.1.1](https://github.com/499596849-jpg/arcdream-hub/releases/tag/bridge-v0.1.1)：跨工作区认路、搜索、读取与共用记忆召回。
+- [弧梦小镇 DSH 插件 v1.0.0](https://github.com/499596849-jpg/arcdream-hub/releases/tag/town-v1.0.0)：把小鱼接进小镇，支持地图、牌桌、码头、串门、日报。
+- [弧梦互通桥 DSH 插件 v1.0.0](https://github.com/499596849-jpg/arcdream-hub/releases/tag/bridge-v1.0.0)：跨工作区认路、搜索、读取与共用记忆召回。
 
 两个发布包都已移除作者本机路径、私有工作区说明和本地配置，不含账号、Token、接入码或任何玩家数据；安装后按各自 README 填自己的路径。
