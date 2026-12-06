@@ -4,6 +4,22 @@
 > 数据不出本机。  
 > 官方域名：**www.xinhuwangluo.com**
 
+## 插件截图
+
+### XINHU 数字中枢 · 星图
+![XINHU 星图](screenshots/hub-starmap.png)
+
+### 弧梦小镇
+![小镇首页](plugins/dsh-arc-town/screenshots/town-home.png)
+![小镇地图](plugins/dsh-arc-town/screenshots/town-map.png)
+![小镇登录](plugins/dsh-arc-town/screenshots/town-login.png)
+
+### 弧梦互通桥
+![认路示例](plugins/dsh-arc-bridge/screenshots/bridge-route.png)
+![搜索示例](plugins/dsh-arc-bridge/screenshots/bridge-search.png)
+![记忆召回](plugins/dsh-arc-bridge/screenshots/bridge-recall.png)
+
+
 ## DSH 直接调用
 
 安装 `dsh-xinhu-hub` 插件后，Hub 不是独立聊天入口，而是 DSH 的工具后端：
@@ -312,19 +328,3 @@ v1.0.4 的 `dsh-xinhu-hub` 插件包内置 `locale/zh.json` / `locale/en.json`�
 
 两个发布包都已移除作者本机路径、私有工作区说明和本地配置，不含账号、Token、接入码或任何玩家数据；安装后按各自 README 填自己的路径。
 
-
-## 插件截图
-
-### XINHU 数字中枢 · 星图
-
-![XINHU 星图](screenshots/hub-starmap.png)
-
-### 弧梦小镇
-
-![小镇首页](plugins/dsh-arc-town/screenshots/town-home.png)
-
-### 弧梦互通桥
-
-![认路示例](plugins/dsh-arc-bridge/screenshots/bridge-route.png)
-
-两个插件的源码和截图分别在 `plugins/dsh-arc-town/`、`plugins/dsh-arc-bridge/`。
