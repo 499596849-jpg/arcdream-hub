@@ -1,6 +1,9 @@
 # 弧梦互通桥 · dsh-arc-bridge
 
-![dsh-arc-bridge](screenshots/bridge-route.png)
+![bridge-route.png](screenshots/bridge-route.png)
+![bridge-search.png](screenshots/bridge-search.png)
+![bridge-recall.png](screenshots/bridge-recall.png)
+
 
 
 把 DSH 最近活跃的工作区和本地记忆库打通：认路、跨工作区搜索/读取、共用记忆召回。默认只读检索，写入必须由用户明确说“记住”。
