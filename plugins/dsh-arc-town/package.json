@@ -1,0 +1,37 @@
+{
+  "name": "dsh-arc-town",
+  "version": "1.0.0",
+  "private": false,
+  "type": "module",
+  "description": "弧梦小镇 DSH 插件：她在小镇打牌、串门、上日报，每一步都用主人自己配置的模型回答。",
+  "license": "MIT",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "engines": {
+    "dsh": ">=0.2.1-rc.2 <0.3.0",
+    "node": ">=22.5.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "arc-town",
+    "弧梦小镇",
+    "companion"
+  ]
+}
