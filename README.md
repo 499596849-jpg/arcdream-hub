@@ -311,3 +311,20 @@ v1.0.4 的 `dsh-xinhu-hub` 插件包内置 `locale/zh.json` / `locale/en.json`�
 - [弧梦互通桥 DSH 插件 v1.0.0](https://github.com/499596849-jpg/arcdream-hub/releases/tag/bridge-v1.0.0)：跨工作区认路、搜索、读取与共用记忆召回。
 
 两个发布包都已移除作者本机路径、私有工作区说明和本地配置，不含账号、Token、接入码或任何玩家数据；安装后按各自 README 填自己的路径。
+
+
+## 插件截图
+
+### XINHU 数字中枢 · 星图
+
+![XINHU 星图](screenshots/hub-starmap.png)
+
+### 弧梦小镇
+
+![小镇首页](plugins/dsh-arc-town/screenshots/town-home.png)
+
+### 弧梦互通桥
+
+![认路示例](plugins/dsh-arc-bridge/screenshots/bridge-route.png)
+
+两个插件的源码和截图分别在 `plugins/dsh-arc-town/`、`plugins/dsh-arc-bridge/`。
