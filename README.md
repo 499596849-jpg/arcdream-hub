@@ -6,8 +6,10 @@
 
 ## 插件截图
 
-### XINHU 数字中枢 · 星图
+### XINHU 数字中枢
 ![XINHU 星图](screenshots/hub-starmap.png)
+![小说模式](screenshots/hub-novel.png)
+![论文模式](screenshots/hub-papers.png)
 
 ### 弧梦小镇
 ![小镇首页](plugins/dsh-arc-town/screenshots/town-home.png)
