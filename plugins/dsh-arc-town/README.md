@@ -1,6 +1,9 @@
 # 弧梦小镇 · DSH 插件
 
-![dsh-arc-town](screenshots/town-home.png)
+![town-home.png](screenshots/town-home.png)
+![town-map.png](screenshots/town-map.png)
+![town-login.png](screenshots/town-login.png)
+
 
 
 把「弧梦小镇」接进 DeepSeek Harness：她在小镇打牌、串门、上日报，
