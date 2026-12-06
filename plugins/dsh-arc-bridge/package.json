@@ -1,0 +1,27 @@
+{
+  "name": "dsh-arc-bridge",
+  "version": "1.0.0",
+  "private": false,
+  "type": "module",
+  "description": "DSH 跨工作区互通桥：认路、搜索、读取工作区文件与共用记忆；默认只读。",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "config.json",
+    "persona-chat.md",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "license": "MIT"
+}
