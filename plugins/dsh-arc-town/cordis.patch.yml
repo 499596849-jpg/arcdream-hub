@@ -1,0 +1,9 @@
+# 弧梦小镇 —— DSH bundle patch
+#
+# 只挂一个 Host 插件：工具 + 小镇回合循环 + 小镇近况。
+# 服务地址在这里配；也可以之后用 town_setup 工具单独指定。
+- insert:
+    - id: arc-town
+      name: dsh-arc-town
+      config:
+        serverUrl: 'https://xiaoyu.nm.cn'
