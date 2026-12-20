@@ -75,9 +75,9 @@ const BODY_LIMIT = 2 * 1024 * 1024
 const BODY_TIMEOUT_MS = Math.max(1000, Number(process.env.XINHU_HUB_BODY_TIMEOUT_MS) || 20000)
 const INDEX_TIME_BUDGET_MS = Math.max(5000, Number(process.env.XINHU_HUB_INDEX_BUDGET_MS) || 30 * 60 * 1000)
 // 后台周期增量索引：磁盘上的文件改动不用手动刷新就能被检索。
-// XINHU_HUB_AUTO_INDEX_SEC=0 关闭；默认 90 秒一轮。
+// XINHU_HUB_AUTO_INDEX_SEC=0 关闭；默认 300 秒一轮（大索引全量扫描很重，别太频繁）。
 const AUTO_INDEX_RAW = Number(process.env.XINHU_HUB_AUTO_INDEX_SEC)
-const AUTO_INDEX_SEC = Number.isFinite(AUTO_INDEX_RAW) && AUTO_INDEX_RAW >= 0 ? AUTO_INDEX_RAW : 90
+const AUTO_INDEX_SEC = Number.isFinite(AUTO_INDEX_RAW) && AUTO_INDEX_RAW >= 0 ? AUTO_INDEX_RAW : 300
 const PREVIEW_BYTES = 320 * 1024
 const SKIP_DIRS = new Set([
   'node_modules', '.git', '.svn', '.hg', '.cache', '.npm', '.pnpm-store',
@@ -358,6 +358,8 @@ const SCHEMA_SQL = `
   CREATE VIRTUAL TABLE IF NOT EXISTS files_fts USING fts5(name, path, content, tokenize='unicode61');
   CREATE INDEX IF NOT EXISTS idx_files_mtime ON files(mtime DESC);
   CREATE INDEX IF NOT EXISTS idx_files_kind ON files(kind);
+  CREATE INDEX IF NOT EXISTS idx_files_path ON files(path COLLATE NOCASE);
+  CREATE INDEX IF NOT EXISTS idx_files_dir ON files(dir COLLATE NOCASE);
   CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
   CREATE TABLE IF NOT EXISTS workspaces (
     id INTEGER PRIMARY KEY,
@@ -1201,7 +1203,9 @@ function bridgeWorkspaceList({ recentOnly = true, max = 0 } = {}) {
     const dir = path.join(bridgeConfig.workspaceRoot, name)
     let latest = 0, count = 0, bytes = 0
     try {
-      const row = db.prepare("SELECT max(mtime) AS m, count(*) AS n, coalesce(sum(size),0) AS b FROM files WHERE path = ? OR path LIKE ? ESCAPE '\\'").get(dir, escapeLike(dir) + '\\%')
+      // 用前缀范围（走 idx_files_path）而不是 LIKE：既快又不受 ESCAPE 转义细节影响。
+      const lo = dir + '\\', hi = dir + '\\\uffff'
+      const row = db.prepare("SELECT max(mtime) AS m, count(*) AS n, coalesce(sum(size),0) AS b FROM files WHERE path >= ? AND path < ?").get(lo, hi)
       if (row) { latest = Number(row.m) || 0; count = Number(row.n) || 0; bytes = Number(row.b) || 0 }
     } catch {}
     if (!latest) { try { latest = Math.floor(fs.statSync(dir).mtimeMs) } catch {} }
@@ -1210,7 +1214,8 @@ function bridgeWorkspaceList({ recentOnly = true, max = 0 } = {}) {
     if (recentOnly && !selected && ageDays > bridgeConfig.recentDays) continue
     let samples = []
     try {
-      samples = db.prepare("SELECT path,name,size,mtime,kind FROM files WHERE path LIKE ? ESCAPE '\\' ORDER BY mtime DESC LIMIT 3").all(escapeLike(dir) + '\\%').map(rowOutFile)
+      const lo2 = dir + '\\', hi2 = dir + '\\\uffff'
+      samples = db.prepare("SELECT path,name,size,mtime,kind FROM files WHERE path >= ? AND path < ? ORDER BY mtime DESC LIMIT 3").all(lo2, hi2).map(rowOutFile)
     } catch {}
     out.push({
       name, path: dir, selected, note: bridgeNoteFor(name, dir),
@@ -1249,7 +1254,8 @@ function bridgeRoute(instruction) {
     const sampleHits = []
     for (const term of terms.slice(0, 8)) {
       try {
-        const rows = db.prepare("SELECT path,name,size,mtime,kind FROM files WHERE (path LIKE ? ESCAPE '\\' OR name LIKE ? ESCAPE '\\') AND path LIKE ? ESCAPE '\\' ORDER BY mtime DESC LIMIT 2").all('%' + escapeLike(term) + '%', '%' + escapeLike(term) + '%', escapeLike(ws.path) + '\\%').map(rowOutFile)
+        const lo = ws.path + '\\', hi = ws.path + '\\\uffff'
+        const rows = db.prepare("SELECT path,name,size,mtime,kind FROM files WHERE (name LIKE ? ESCAPE '\\' OR path LIKE ? ESCAPE '\\') AND path >= ? AND path < ? ORDER BY mtime DESC LIMIT 2").all('%' + escapeLike(term) + '%', '%' + escapeLike(term) + '%', lo, hi).map(rowOutFile)
         for (const row of rows) if (!sampleHits.some((x) => x.path === row.path)) sampleHits.push(row)
       } catch {}
     }
@@ -3264,7 +3270,10 @@ async function main() {
   console.log('')
   if (process.env.XINHU_HUB_NO_AUTO_INDEX !== '1' && onboardingState().done && sources.length) {
     const first = q.count.get().n === 0
-    setTimeout(function () {
+    let lastIx = 0
+    try { lastIx = Number(q.getMeta.get('lastIndexedAt')?.value) || 0 } catch {}
+    const freshEnough = !first && lastIx > 0 && Date.now() - lastIx < 120000
+    if (!freshEnough) setTimeout(function () {
       runIndex({ full: first }).catch((error) => {
         indexState.error = fmtError(error)
         indexState.phase = 'error'
