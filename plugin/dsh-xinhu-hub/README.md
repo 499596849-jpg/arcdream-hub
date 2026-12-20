@@ -2,7 +2,7 @@
 
 安装这个插件后：
 
-- 自动把内置的 **XINHU 数字中枢 v1.0.5** 部署到本机（默认 `%USERPROFILE%\.dsh\xinhu-hub`）
+- 自动把内置的 **XINHU 数字中枢 v1.0.6** 部署到本机（默认 `%USERPROFILE%\.dsh\xinhu-hub`）
 - 自动启动 Hub（`http://127.0.0.1:4787`），网页只作可选查看
 - Hub 能力直接变成 DSH 工具，不需要打开独立聊天窗口
 - 单线程模式：自动捕获 DSH 的 user/assistant 消息，按工作区存档；`xinhu_thread_context` 只取最近对话，`xinhu_thread_search` 只回旧片段
@@ -29,7 +29,7 @@
 
 ## 安装
 
-插件包：`dsh-xinhu-hub-1.0.5.zip`（GitHub Release `v1.0.5` 附件；已内置 UI 与设置页，不需要再单独装 `dsh-xinhu-hub-ui`）。
+插件包：`dsh-xinhu-hub-1.0.6.zip`（GitHub Release `v1.0.6` 附件；已内置 UI 与设置页，不需要再单独装 `dsh-xinhu-hub-ui`）。
 
 1. 解压到一个目录
 2. 在 DSH 插件管理里安装这个目录（或 `plugin_manager install_bundle` 指向目录）
@@ -78,5 +78,5 @@
 
 ## 版本
 
-- 插件 v1.0.5
-- 内置 Hub v1.0.5
+- 插件 v1.0.6
+- 内置 Hub v1.0.6

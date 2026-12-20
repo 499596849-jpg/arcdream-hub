@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url'
 
 export const inject = ['tools', 'systemPrompt']
 
-const PLUGIN_VERSION = '1.0.5'
+const PLUGIN_VERSION = '1.0.6'
 const PACKAGE_DIR = path.dirname(fileURLToPath(import.meta.url))
 const CONFIG_FILE = path.join(PACKAGE_DIR, 'config.json')
 const PAYLOAD_DIR = path.join(PACKAGE_DIR, 'payload')

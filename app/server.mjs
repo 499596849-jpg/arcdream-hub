@@ -30,7 +30,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 const require = createRequire(import.meta.url)
 
-const VERSION = '1.0.5'
+const VERSION = '1.0.6'
 const APP_NAME = 'XINHU 数字中枢'
 const DOMAIN = 'www.xinhuwangluo.com'
 const PORT_START = Number(process.env.XINHU_HUB_PORT) || 4787

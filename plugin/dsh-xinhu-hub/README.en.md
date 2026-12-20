@@ -1,4 +1,4 @@
-﻿# dsh-xinhu-hub · XINHU Digital Hub (DSH plugin) v1.0.5
+﻿# dsh-xinhu-hub · XINHU Digital Hub (DSH plugin) v1.0.6
 
 > [中文](README.md) | English
 
@@ -25,7 +25,7 @@ One DSH plugin that installs the **XINHU Digital Hub** on your machine, starts i
 
 ## Install
 
-Download `dsh-xinhu-hub-1.0.5.zip`, install it in DSH plugin manager, restart DSH once. Settings should show **Digital Hub / 数字中枢**, **Arc Bridge / 互通桥**, **Arc Chat / 通用聊天插件**, **Arc Hub / 弧梦中枢** and **Douyin / 刷抖音**.
+Download `dsh-xinhu-hub-1.0.6.zip`, install it in DSH plugin manager, restart DSH once. Settings should show **Digital Hub / 数字中枢**, **Arc Bridge / 互通桥**, **Arc Chat / 通用聊天插件**, **Arc Hub / 弧梦中枢** and **Douyin / 刷抖音**.
 
 ## Boundaries
 
