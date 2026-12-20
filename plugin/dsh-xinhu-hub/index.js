@@ -162,8 +162,11 @@ function managedHubPids() {
     }
   } catch {}
   const filePid = readManagedPid()
-  if (filePid > 0) ids.add(filePid)
-  if (state.child && state.child.pid) ids.add(state.child.pid)
+  // 关键：hub.pid 可能来自已经退出/被杀的旧进程。只把仍然真的在跑该 Hub 的 pid 当作“存活”，
+  // 否则残留的 pid 文件会让插件一直等一个不存在的进程，启动报「Hub 进程仍在，但暂时没有响应」。
+  if (filePid > 0 && processMatchesHub(filePid)) ids.add(filePid)
+  else if (filePid > 0) { try { fs.unlinkSync(pidFile()) } catch {} }
+  if (state.child && state.child.pid && processMatchesHub(state.child.pid)) ids.add(state.child.pid)
   return [...ids]
 }
 function processMatchesHub(pid) {
