@@ -1,8 +1,17 @@
-# XINHU 数字中枢 · v1.0.4
+# XINHU 数字中枢 · v1.0.5
 
 > 本地文件、工作区、记忆、整理、互通桥、单线程聊天、论文库、小说模式；优先通过 DSH 工具调用，网页只作可选查看。  
 > 数据不出本机。  
 > 官方域名：**www.xinhuwangluo.com**
+
+
+## v1.0.5 更新（2026-12-21）
+
+- **DSH 0.3 / DeepSeek V4.1 1214 兼容**：`dsh-xinhu-hub` 1.0.5 可直接装进 DSH 0.3.0-rc.2。
+- **安装后设置里自动出现「数字中枢」**：UI 合进 `dsh-xinhu-hub` 插件包（`client.js`），不再需要单独装 `dsh-xinhu-hub-ui`；对话入口（中枢模式 / 侧栏记忆 / 助手快捷按钮）和 **设置 → 数字中枢** 一起装上就有。
+- **自动索引**：插件不再用 `XINHU_HUB_NO_AUTO_INDEX=1` 关掉索引；首次引导自动播种默认工作区并触发首轮索引，之后每 90 秒增量同步（`XINHU_HUB_AUTO_INDEX_SEC` 可调）。旧安装若工作区列表为空，会自动补默认工作区。
+- **Hub 1.0.5**：合并了后台增量索引与工作区列表缓存补丁；状态 `/api/status` 可见 `autoIndex`。
+- 升到 0.3 的 DSH 请同时把伪人插件 `dsh-douyin-browser-local` 升到 **1.5.2+**，设置里才会出现「刷抖音」。
 
 ## 插件截图
 
@@ -36,7 +45,7 @@
 
 ## 这一版做了什么
 
-v1.0.4 从「只能搜文件」升级成真正的本地数字中枢：
+v1.0.5 从「只能搜文件」升级成真正的本地数字中枢：
 
 - **星图首页**：默认打开就是可交互的本地星图；工作区变星点、文件变星尘，实时星图统计、认路入口、最近活动；支持鼠标视差、节点悬停/点击和移动端
 - **单线程模式**：按工作区自动归档 DSH 的 user/assistant 消息；`xinhu_thread_context` 只取最近对话，`xinhu_thread_search` 只回旧片段，避免重复塞历史
@@ -273,14 +282,14 @@ node tests/selftest.mjs
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\build-package.ps1
 ```
 
-- 默认输出到包目录上一级：`XINHU-Hub-1.0.4.zip`
+- 默认输出到包目录上一级：`XINHU-Hub-1.0.5.zip`
 - 自动排除 `data/`、数据库、日志、临时文件
-- 成品可再验一次：`node tests/selftest.mjs --zip-only "..\XINHU-Hub-1.0.4.zip"`
+- 成品可再验一次：`node tests/selftest.mjs --zip-only "..\XINHU-Hub-1.0.5.zip"`
 
 ## 目录
 
 ```text
-XINHU-Hub-1.0.4/
+XINHU-Hub-1.0.5/
 ├─ 启动数字中枢.cmd
 ├─ 创建桌面快捷方式.cmd
 ├─ package.json
@@ -304,15 +313,15 @@ XINHU-Hub-1.0.4/
 
 ## 版本
 
-- 当前版本：**v1.0.4**
+- 当前版本：**v1.0.5**
 - 域名署名：**www.xinhuwangluo.com**
 - 独立版本：**不接入 DSH**
-- 改动记录：v1.0.4 = DSH 工具直连（文件/论文/小说/单线程聊天存档，自动捕获、紧凑检索省 token） + 小说模式 + 论文库 + 星云网页
+- 改动记录：v1.0.5 = DSH 工具直连（文件/论文/小说/单线程聊天存档，自动捕获、紧凑检索省 token） + 小说模式 + 论文库 + 星云网页
 
 
 ## 插件卡片与工具说明
 
-v1.0.4 的 `dsh-xinhu-hub` 插件包内置 `locale/zh.json` / `locale/en.json`，DSH「设置 → 插件」显示标题「XINHU 数字中枢」和简介。
+v1.0.5 的 `dsh-xinhu-hub` 插件包内置 `locale/zh.json` / `locale/en.json`，DSH「设置 → 插件」显示标题「XINHU 数字中枢」和简介。
 
 注册 18 个工具，按用途分组：
 

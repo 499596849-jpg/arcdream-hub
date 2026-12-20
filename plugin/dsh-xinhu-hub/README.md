@@ -2,12 +2,13 @@
 
 安装这个插件后：
 
-- 自动把内置的 **XINHU 数字中枢 v1.0.4** 部署到本机（默认 `%USERPROFILE%\.dsh\xinhu-hub`）
+- 自动把内置的 **XINHU 数字中枢 v1.0.5** 部署到本机（默认 `%USERPROFILE%\.dsh\xinhu-hub`）
 - 自动启动 Hub（`http://127.0.0.1:4787`），网页只作可选查看
 - Hub 能力直接变成 DSH 工具，不需要打开独立聊天窗口
 - 单线程模式：自动捕获 DSH 的 user/assistant 消息，按工作区存档；`xinhu_thread_context` 只取最近对话，`xinhu_thread_search` 只回旧片段
 - 内置论文库、小说模式和互通桥
-- 自动完成首次引导（不自动扫盘）
+- 自动完成首次引导并**自动索引工作区**（默认优先索引 `legacyWorkspaceRoot`，没有时用 Hub 默认根目录；之后每 90 秒增量同步）
+- 自带 DSH 对话入口（输入框下方「中枢模式」、侧栏「记忆」、助手消息快捷按钮）与 **设置 → 数字中枢** 页面；同时兼容 DSH 0.2.x / 0.3.x
 - 直接提供工具：
   - `xinhu_thread_context` / `xinhu_thread_search` / `xinhu_thread_append`
   - `xinhu_files_search` / `xinhu_file_read`
@@ -28,11 +29,17 @@
 
 ## 安装
 
-插件包：`dsh-xinhu-hub-1.0.4.zip`（GitHub Release `v1.0.4` 附件）。
+插件包：`dsh-xinhu-hub-1.0.5.zip`（GitHub Release `v1.0.5` 附件；已内置 UI 与设置页，不需要再单独装 `dsh-xinhu-hub-ui`）。
 
 1. 解压到一个目录
 2. 在 DSH 插件管理里安装这个目录（或 `plugin_manager install_bundle` 指向目录）
 3. 插件启用后会自动部署并启动 Hub，工具立即可用
+
+## 自动索引
+
+- 安装后插件会完成首次引导并自动索引工作区；已有旧版安装如果工作区列表为空，会自动补默认工作区并开始索引。
+- Hub 内置后台增量同步（默认 90 秒一轮，`XINHU_HUB_AUTO_INDEX_SEC=0` 可关）；状态可在 `xinhu_hub_status` 或 `/api/status` 的 `autoIndex` 字段查看。
+- 插件托管启动时不再设置 `XINHU_HUB_NO_AUTO_INDEX=1`，启动后会跑一次增量索引。
 
 ## 自动更新
 
@@ -71,18 +78,5 @@
 
 ## 版本
 
-- 插件 v1.0.4
-- 内置 Hub v1.0.4
-
-
-## 插件卡片与 DSH 工具说明
-
-插件包内置 `locale/zh.json` 与 `locale/en.json`，DSH「设置 → 插件」会显示「XINHU 数字中枢」标题和简介，不再只显示包名。
-
-注册的 18 个工具：
-
-- 中枢状态：`xinhu_hub_status`、`xinhu_hub_open`、`xinhu_hub_update`
-- 单线程：`xinhu_thread_context`、`xinhu_thread_search`、`xinhu_thread_append`
-- 文件与论文：`xinhu_files_search`、`xinhu_file_read`、`xinhu_papers_search`
-- 小说：`xinhu_novel_context`、`xinhu_novel_search`
-- 互通桥与记忆：`xinhu_bridge_route`、`xinhu_bridge_search`、`xinhu_bridge_recall`、`xinhu_bridge_import`、`xinhu_bridge_remember`、`xinhu_bridge_read`、`xinhu_bridge_open`
+- 插件 v1.0.5
+- 内置 Hub v1.0.5

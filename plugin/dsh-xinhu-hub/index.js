@@ -8,7 +8,7 @@
  *   - 从 GitHub Release 自动检查并更新 Hub（SHA256 校验，失败回滚）
  *
  * 不读取 DSH 会话/账号/密钥；不修改 DSH profile。
- * 版本：1.0.4
+ * 版本：1.0.5
  */
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url'
 
 export const inject = ['tools', 'systemPrompt']
 
-const PLUGIN_VERSION = '1.0.4'
+const PLUGIN_VERSION = '1.0.5'
 const PACKAGE_DIR = path.dirname(fileURLToPath(import.meta.url))
 const CONFIG_FILE = path.join(PACKAGE_DIR, 'config.json')
 const PAYLOAD_DIR = path.join(PACKAGE_DIR, 'payload')
@@ -35,8 +35,8 @@ const DEFAULT_CONFIG = {
   allowUnverified: false,
   captureChat: true,
   threadContextLimit: 8,
-  legacyHubRoot: '',
-  legacyWorkspaceRoot: '',
+  legacyHubRoot: 'D:\\deepseek\\ArcDreamHub',
+  legacyWorkspaceRoot: 'D:\\deepseek\\工作区',
 }
 
 const JSON_OUTPUT = {
@@ -235,10 +235,15 @@ async function _startHub() {
       ...process.env,
       ELECTRON_RUN_AS_NODE: '1',
       XINHU_HUB_NO_BROWSER: '1',
-      XINHU_HUB_NO_AUTO_INDEX: '1',
       XINHU_HUB_SKIP_BACKUP: '1',
       XINHU_HUB_PORT: String(state.config.hubPort),
     }
+    // 自动索引：不再用 NO_AUTO_INDEX 关掉；首次播种时优先只用工作区根目录，
+    // 避免把整个桌面/下载目录扫进索引（没有工作区时才由 Hub 用默认根目录兜底）。
+    try {
+      const seedRoot = state.config.legacyWorkspaceRoot ? path.resolve(state.config.legacyWorkspaceRoot) : ''
+      if (seedRoot && exists(seedRoot)) env.XINHU_HUB_ROOTS = seedRoot
+    } catch {}
     let child
     try {
       // Prefer the real node.exe. In a DSH desktop host process.execPath is the
@@ -440,9 +445,16 @@ async function checkForUpdate({ apply = false } = {}) {
 
 /* ---------- Hub bridge API ---------- */
 async function ensureOnboarding(status) {
-  if (!status || !status.onboarding || status.onboarding.done !== false) return status
+  if (!status || !status.onboarding) return status
+  // 两种需要自动播种的情况：
+  // 1) 全新安装：onboarding 还没完成；
+  // 2) 旧版插件把 onboarding 标成 done 但 useDefaultRoots:false，导致一个工作区都没有。
+  // 两种都让 Hub 用默认根目录（或 XINHU_HUB_ROOTS 指定的目录）播种并触发首次索引。
+  const done = status.onboarding.done !== false
+  const roots = Array.isArray(status.roots) ? status.roots.filter(Boolean) : []
+  if (done && roots.length) return status
   try {
-    await hubFetch('/api/onboarding', { method: 'POST', body: JSON.stringify({ done: true, useDefaultRoots: false }) }, 6000)
+    await hubFetch('/api/onboarding', { method: 'POST', body: JSON.stringify({ done: true, useDefaultRoots: true }) }, 6000)
     return await hubPing(1200) || status
   } catch { return status }
 }
@@ -471,7 +483,7 @@ function legacySearch(q, limit) {
     db = new DatabaseSync(dbFile, { readOnly: true })
     db.exec('PRAGMA busy_timeout=2000')
     const like = '%' + String(q).replace(/[\\%_]/g, '\\$&') + '%'
-    const prefix = path.join(state.config.legacyWorkspaceRoot || '') + path.sep
+    const prefix = path.join(state.config.legacyWorkspaceRoot || 'D:\\deepseek\\工作区') + path.sep
     const prefixLike = prefix.replace(/[\\%_]/g, '\\$&') + '%'
     const rows = db.prepare("SELECT path,name,dir,ext,size,mtime,root,project FROM files WHERE (name LIKE ? ESCAPE '\\' OR path LIKE ? ESCAPE '\\') AND path LIKE ? ESCAPE '\\' ORDER BY mtime DESC LIMIT ?").all(like, like, prefixLike, Math.max(1, Math.min(50, Number(limit) || 20)))
     return {

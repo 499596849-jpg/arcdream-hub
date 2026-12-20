@@ -1,17 +1,19 @@
 {
   "name": "dsh-xinhu-hub",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "type": "module",
-  "description": "XINHU 数字中枢 / 弧梦互通桥 DSH 插件：安装即部署并自动启动 Hub，提供跨工作区与共用记忆工具，支持 GitHub Release 自动更新。",
+  "description": "XINHU 数字中枢 / 弧梦互通桥 DSH 插件：安装即部署并自动启动 Hub、自动索引工作区，提供跨工作区与共用记忆工具；内含对话入口与设置页「数字中枢」，支持 GitHub Release 自动更新。",
   "exports": {
     ".": "./index.js",
     "./config": "./config.json",
+    "./client": "./client.js",
     "./icon": "./icon.svg",
     "./locale/*.json": "./locale/*.json"
   },
   "files": [
     "index.js",
+    "client.js",
     "config.json",
     "cordis.patch.yml",
     "icon.svg",
@@ -22,6 +24,14 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
     }
   }
 }

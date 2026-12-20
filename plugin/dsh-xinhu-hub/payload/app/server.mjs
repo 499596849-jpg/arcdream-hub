@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * XINHU Digital Hub · v1.0.4
+ * XINHU Digital Hub · v1.0.5
  * Standalone local file / workspace / memory / organization hub.
  * Website: www.xinhuwangluo.com
  *
@@ -30,7 +30,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 const require = createRequire(import.meta.url)
 
-const VERSION = '1.0.4'
+const VERSION = '1.0.5'
 const APP_NAME = 'XINHU 数字中枢'
 const DOMAIN = 'www.xinhuwangluo.com'
 const PORT_START = Number(process.env.XINHU_HUB_PORT) || 4787
@@ -59,8 +59,8 @@ const OLD_ONBOARDING_PATH = path.join(DATA_DIR, 'onboarding.json')
 // Bridge integration: optional, standalone, and read-only toward the old
 // dsh-arc-bridge plugin config. It never loads or writes DSH sessions/config.
 const BRIDGE_CONFIG_PATH = path.join(DATA_DIR, 'bridge-config.json')
-const BRIDGE_PLUGIN_CONFIG = process.env.XINHU_BRIDGE_CONFIG || ''
-const BRIDGE_DEFAULT_MEMORY = process.env.XINHU_BRIDGE_MEMORY_DB || ''
+const BRIDGE_PLUGIN_CONFIG = path.join('D:\\deepseek\\工作区', 'dsh-plugins', 'dsh-arc-bridge', 'config.json')
+const BRIDGE_DEFAULT_MEMORY = path.join('G:\\DeepSeek-Douyin', 'memory', 'shared.sqlite')
 const BACKUP_PREFIX = `hub-before-${VERSION}-`
 const BACKUP_KEEP = 5
 const MAX_FILES = Math.max(1000, Number(process.env.XINHU_HUB_MAX_FILES) || 260000)
@@ -74,6 +74,10 @@ const OPS_KEEP = 500
 const BODY_LIMIT = 2 * 1024 * 1024
 const BODY_TIMEOUT_MS = Math.max(1000, Number(process.env.XINHU_HUB_BODY_TIMEOUT_MS) || 20000)
 const INDEX_TIME_BUDGET_MS = Math.max(5000, Number(process.env.XINHU_HUB_INDEX_BUDGET_MS) || 30 * 60 * 1000)
+// 后台周期增量索引：磁盘上的文件改动不用手动刷新就能被检索。
+// XINHU_HUB_AUTO_INDEX_SEC=0 关闭；默认 90 秒一轮。
+const AUTO_INDEX_RAW = Number(process.env.XINHU_HUB_AUTO_INDEX_SEC)
+const AUTO_INDEX_SEC = Number.isFinite(AUTO_INDEX_RAW) && AUTO_INDEX_RAW >= 0 ? AUTO_INDEX_RAW : 90
 const PREVIEW_BYTES = 320 * 1024
 const SKIP_DIRS = new Set([
   'node_modules', '.git', '.svn', '.hg', '.cache', '.npm', '.pnpm-store',
@@ -495,6 +499,11 @@ const SCHEMA_SQL = `
   );
   CREATE VIRTUAL TABLE IF NOT EXISTS thread_messages_fts USING fts5(content, role, tokenize='unicode61');
   CREATE INDEX IF NOT EXISTS idx_thread_workspace ON thread_messages(workspace, at);
+  CREATE TABLE IF NOT EXISTS memory_touch (
+    memoryId INTEGER PRIMARY KEY,
+    hits INTEGER NOT NULL DEFAULT 0,
+    lastHitAt INTEGER NOT NULL
+  );
 `
 function quarantineUnreadableDatabase() {
   try {
@@ -644,7 +653,7 @@ function defaultSources() {
     candidates.push(...configured.split(';'))
   } else {
     const home = os.homedir()
-    candidates.push(path.join(home, 'Desktop'), path.join(home, 'Documents'), path.join(home, 'Downloads'))
+    candidates.push('D:\\deepseek\\工作区', path.join(home, 'Desktop'), path.join(home, 'Documents'), path.join(home, 'Downloads'))
   }
   const out = []
   for (const candidate of candidates) {
@@ -704,7 +713,9 @@ let sources = loadSources()
 
 // ── Bridge config: reuse the old dsh-arc-bridge config read-only when present.
 function defaultBridgeConfig() {
-  const workspaceRoot = sources[0] || os.homedir()
+  const workspaceRoot = fs.existsSync('D:\\deepseek\\工作区')
+    ? 'D:\\deepseek\\工作区'
+    : (sources[0] || os.homedir())
   return {
     workspaceRoot,
     recentDays: 10,
@@ -760,6 +771,7 @@ function workspaceMarkers(dir) {
 }
 function syncWorkspaceRows() {
   const now = Date.now()
+  try { if (workspaceListCache) workspaceListCache.at = 0 } catch {}
   for (const root of sources) {
     try { q.insertWorkspace.run(root, path.basename(root) || root, JSON.stringify(workspaceMarkers(root)), 1, now) } catch {}
   }
@@ -770,7 +782,17 @@ function syncWorkspaceRows() {
   } catch {}
 }
 syncWorkspaceRows()
+// 每个工作区的文件数/体积需要按前缀 count(*)，全库变大后单次约 1 秒。
+// 这里加 30 秒缓存，接口不再每次都全量重算；索引结束和增删工作区时立即失效。
+var workspaceListCache = { at: 0, rows: [] }
 function workspaceList() {
+  const nowMs = Date.now()
+  if (workspaceListCache.rows.length && nowMs - workspaceListCache.at < 30000) return workspaceListCache.rows
+  const rows = workspaceListUncached()
+  workspaceListCache = { at: nowMs, rows }
+  return rows
+}
+function workspaceListUncached() {
   return q.listWorkspaces.all().map((row) => {
     let count = { n: 0, bytes: 0 }
     try {
@@ -787,7 +809,7 @@ function detectWorkspaceCandidates() {
   // On a fresh install sources are intentionally empty: suggest the default
   // locations as candidates, but never index them until the user picks one.
   const fallbackDefaults = sources.length ? [] : defaultSources()
-  const bases = [...new Set([...sources, ...fallbackDefaults].filter((p) => fs.existsSync(p)))].slice(0, 4)
+  const bases = [...new Set([...sources, ...fallbackDefaults, 'D:\\deepseek\\工作区'].filter((p) => fs.existsSync(p)))].slice(0, 4)
   const seen = new Set(sources.map((p) => p.toLowerCase()))
   const out = []
   for (const base of bases) {
@@ -1037,9 +1059,38 @@ async function runIndex({ full = false } = {}) {
   } finally {
     indexState.running = false
     indexState.current = ''
+    workspaceListCache.at = 0
     try { commitWrite(true) } catch {}
   }
   return { ok: true }
+}
+
+// 后台同步循环：用链式 setTimeout（不用 setInterval），上一轮跑完才排下一轮，
+// 正在索引时跳过，避免任务堆积。
+const autoIndexState = { enabled: AUTO_INDEX_SEC > 0, intervalSec: AUTO_INDEX_SEC, lastRunAt: 0, runs: 0, skipped: 0, lastError: '' }
+function scheduleAutoIndex() {
+  if (!autoIndexState.enabled) return
+  const tick = () => {
+    setTimeout(async () => {
+      try {
+        if (indexState.running) {
+          autoIndexState.skipped++
+        } else if (sources.length && onboardingState().done) {
+          autoIndexState.lastRunAt = Date.now()
+          autoIndexState.runs++
+          await runIndex({ full: false })
+          if (indexState.phase === 'error') autoIndexState.lastError = indexState.error || '索引出错'
+        }
+      } catch (error) {
+        autoIndexState.lastError = fmtError(error)
+        indexState.error = autoIndexState.lastError
+        indexState.phase = 'error'
+        indexState.running = false
+      }
+      tick()
+    }, AUTO_INDEX_SEC * 1000)
+  }
+  tick()
 }
 
 // ── Memory ────────────────────────────────────────────────────────────────
@@ -1235,9 +1286,29 @@ function bridgeMapMemory(row) {
     createdISO: isoShanghai(Number(row.created_at) || 0), updatedISO: isoShanghai(Number(row.updated_at) || 0),
   }
 }
+function bridgeTouch(ids = []) {
+  const list = (Array.isArray(ids) ? ids : [ids]).map((id) => Number(id)).filter((id) => id > 0).slice(0, 500)
+  if (!list.length) return { error: '没有记忆 id' }
+  const now = Date.now()
+  try {
+    const stmt = db.prepare('INSERT INTO memory_touch(memoryId,hits,lastHitAt) VALUES (?,1,?) ON CONFLICT(memoryId) DO UPDATE SET hits=hits+1,lastHitAt=excluded.lastHitAt')
+    for (const id of list) stmt.run(id, now)
+    return { ok: true, touched: list.length }
+  } catch (error) { return { error: fmtError(error) } }
+}
+function bridgeTouchMap(ids = []) {
+  const list = (Array.isArray(ids) ? ids : []).map((id) => Number(id)).filter((id) => id > 0).slice(0, 500)
+  const out = {}
+  if (!list.length) return out
+  try {
+    const rows = db.prepare(`SELECT memoryId,hits,lastHitAt FROM memory_touch WHERE memoryId IN (${list.map(() => '?').join(',')})`).all(...list)
+    rows.forEach((row) => { out[row.memoryId] = { hits: Number(row.hits) || 0, lastHitAt: Number(row.lastHitAt) || 0 } })
+  } catch {}
+  return out
+}
 function bridgeRecall({ q = '', date = '', limit = 20, includeQQ = false } = {}) {
   return withBridgeMemory((mdb) => {
-    const lim = Math.max(1, Math.min(50, Number(limit) || 20))
+    const lim = Math.max(1, Math.min(1000, Number(limit) || 20))
     const originFilter = includeQQ ? '' : " AND COALESCE(origin,'video') NOT IN ('qq','qq-history')"
     let rows
     if (/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) {
@@ -2632,7 +2703,7 @@ function statusPayload() {
       backupDir: path.relative(DATA_DIR, DB_BACKUP_DIR).split(path.sep).join('/'),
       backups,
     },
-    indexing: { ...indexState }, files: row.n, bytes: row.bytes, lastIndexedAt,
+    indexing: { ...indexState }, autoIndex: { ...autoIndexState }, files: row.n, bytes: row.bytes, lastIndexedAt,
     memories: q.countMemories.get().n, workspaces: workspaceList().length,
     bridge: { workspaceRoot: bridgeConfig.workspaceRoot, memoryDbPath: bridgeConfig.memoryDbPath, configSource: bridgeConfig.source },
     onboarding: onboardingState(), legacy: legacyInfo, uptimeSec: Math.floor(process.uptime()),
@@ -2919,8 +2990,20 @@ const server = http.createServer(async (req, res) => {
           limit: url.searchParams.get('limit') || 20,
           includeQQ: url.searchParams.get('includeQQ') === '1',
         })
+        const touches = bridgeTouchMap(rows.map((row) => row.id))
+        rows.forEach((row) => {
+          const touch = touches[row.id] || {}
+          row.hits = touch.hits || 0
+          row.lastHitAt = touch.lastHitAt || 0
+        })
         return json(res, 200, { ok: true, rows, memory: bridgeMemoryStatus() })
       } catch (error) { return fail(res, 503, '共用记忆不可用：' + fmtError(error)) }
+    }
+    if (p === '/api/bridge/touch' && req.method === 'POST') {
+      const body = await readJsonBody(req, res)
+      if (!body) return
+      const result = bridgeTouch(body.ids)
+      return result.error ? fail(res, 400, result.error) : json(res, 200, result)
     }
     if (p === '/api/bridge/import-memory' && req.method === 'POST') {
       const body = await readJsonBody(req, res)
@@ -3188,6 +3271,10 @@ async function main() {
         indexState.running = false
       })
     }, 1200)
+  }
+  if (AUTO_INDEX_SEC > 0) {
+    scheduleAutoIndex()
+    console.log(`  自动同步: 每 ${AUTO_INDEX_SEC} 秒增量索引一次（XINHU_HUB_AUTO_INDEX_SEC=0 可关闭）`)
   }
   if (process.platform === 'win32' && process.env.XINHU_HUB_NO_BROWSER !== '1') {
     try {
