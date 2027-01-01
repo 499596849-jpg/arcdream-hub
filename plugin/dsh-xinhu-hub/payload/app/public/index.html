@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>XINHU 数字中枢 v1.0.6</title>
-  <meta name="description" content="XINHU 数字中枢 v1.0.6 · 文件、工作区、记忆、整理、论文库、小说模式、星云首页与单线程聊天 · www.xinhuwangluo.com">
-  <!-- XINHU Digital Hub v1.0.6 · www.xinhuwangluo.com -->
+  <title>XINHU 数字中枢 v1.1.0</title>
+  <meta name="description" content="XINHU 数字中枢 v1.1.0 · 文件、工作区、记忆、整理、论文库、小说模式、星云首页与单线程聊天 · www.xinhuwangluo.com">
+  <!-- XINHU Digital Hub v1.1.0 · www.xinhuwangluo.com -->
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <style>
     :root {
@@ -803,7 +803,7 @@
     <div class="brand">
       <div class="logo" aria-hidden="true">XH</div>
       <div>
-        <h1>XINHU 数字中枢 <span class="ver">v1.0.6</span></h1>
+        <h1>XINHU 数字中枢 <span class="ver">v1.1.0</span></h1>
         <p>文件 · 工作区 · 记忆 · 整理 · 论文 · 小说 · 聊天　|　DSH 工具接入，网页可选</p>
       </div>
     </div>
@@ -890,18 +890,18 @@
         <aside class="chat-rail">
           <div class="chat-fish">
             <div class="chat-avatar" id="chatAvatar">🐟</div>
-            <b id="chatNameDisplay">蓝色小肥鱼</b>
+            <b id="chatNameDisplay">本地助手</b>
             <small>单线程 · 养鱼聊天</small>
           </div>
           <div class="chat-rail-info"><span>工作区</span><b id="chatWorkspaceDisplay">未绑定</b></div>
           <div class="chat-rail-info"><span>消息</span><b id="chatCount">0</b></div>
-          <div class="chat-rail-note">一个工作区，一条长期会话。适合陪着镇上的鱼慢慢聊。</div>
+          <div class="chat-rail-note">一个工作区，一条长期会话。按工作区长期保存，随时接着聊。</div>
           <button class="btn" id="chatSettingsOpen" type="button">⚙ 模型 & 人格</button>
           <button class="btn" id="chatClear" type="button">清空会话</button>
         </aside>
         <section class="chat-main">
           <header class="chat-main-head">
-            <div><b id="chatHeaderName">蓝色小肥鱼</b><span id="chatModelStatus">模型未配置</span></div>
+            <div><b id="chatHeaderName">本地助手</b><span id="chatModelStatus">模型未配置</span></div>
             <button class="btn small" id="chatSettingsOpen2" type="button">设置</button>
           </header>
           <div class="chat-messages" id="chatMessages"></div>
@@ -917,7 +917,7 @@
         <div class="chat-settings-card">
           <header><b>单线程设置</b><button class="btn small" id="chatSettingsClose" type="button">×</button></header>
           <div class="chat-form-grid">
-            <label>鱼名<input class="text-input" id="chatCfgName" maxlength="60"></label>
+            <label>助手名<input class="text-input" id="chatCfgName" maxlength="60"></label>
             <label>模型服务<select class="select" id="chatCfgProvider"><option value="deepseek">DeepSeek</option><option value="openai">OpenAI</option><option value="custom">自定义 OpenAI 兼容</option></select></label>
             <label>Base URL<input class="text-input" id="chatCfgBase" placeholder="https://api.deepseek.com/v1"></label>
             <label>模型名<input class="text-input" id="chatCfgModel" placeholder="deepseek-chat"></label>
@@ -1193,7 +1193,7 @@
   </main>
 
   <footer class="footer">
-    <span>XINHU 数字中枢 v1.0.6 · 本地优先 · DSH 工具接入 · 网页仅作可选查看</span>
+    <span>XINHU 数字中枢 v1.1.0 · 本地优先 · DSH 工具接入 · 网页仅作可选查看</span>
     <span>© 2026 XINHU · <a href="https://www.xinhuwangluo.com" target="_blank" rel="noopener">www.xinhuwangluo.com</a></span>
   </footer>
 
@@ -1505,7 +1505,7 @@
         } else if (state.onboardShown && !state.onboardSaving) {
           showOnboardBanner();
         }
-        document.title = running ? '索引中 · XINHU 数字中枢 v1.0.6' : 'XINHU 数字中枢 v1.0.6';
+        document.title = running ? '索引中 · XINHU 数字中枢 v1.1.0' : 'XINHU 数字中枢 v1.1.0';
         state.fastPolls = running ? Math.max(state.fastPolls, 4) : state.fastPolls;
       }
       function loadStatus() {
@@ -3940,7 +3940,7 @@
         if (!box) return;
         if (!messages || !messages.length) {
           var cfg = (state.chat && state.chat.config) || {};
-          box.innerHTML = '<div class="chat-empty"><b>' + esc(cfg.name || '蓝色小肥鱼') + '</b>' +
+          box.innerHTML = '<div class="chat-empty"><b>' + esc(cfg.name || '本地助手') + '</b>' +
             (cfg.configured ? '还没聊过。说句话开始这条长期会话吧。' : '模型还没配置。<br>点右上角「设置」，填 API Key 后就能开始。') + '</div>';
           return;
         }
@@ -3949,7 +3949,7 @@
       }
       function fillChatForm(config, roots) {
         var cfg = config || {};
-        $('chatCfgName').value = cfg.name || '蓝色小肥鱼';
+        $('chatCfgName').value = cfg.name || '本地助手';
         var providerSelect = $('chatCfgProvider');
         var providerValue = cfg.provider || 'deepseek';
         if (!Array.prototype.some.call(providerSelect.options, function (opt) { return opt.value === providerValue; })) {
@@ -3967,8 +3967,8 @@
           return '<option value="' + esc(root) + '">' + esc(root) + '</option>';
         }).join('');
         select.value = (roots || []).some(function (root) { return String(root).toLowerCase() === String(current).toLowerCase(); }) ? current : '';
-        $('chatNameDisplay').textContent = cfg.name || '蓝色小肥鱼';
-        $('chatHeaderName').textContent = cfg.name || '蓝色小肥鱼';
+        $('chatNameDisplay').textContent = cfg.name || '本地助手';
+        $('chatHeaderName').textContent = cfg.name || '本地助手';
         $('chatWorkspaceDisplay').textContent = current ? basename(current) : '未绑定';
         $('chatWorkspaceDisplay').title = current || '';
         $('chatModelStatus').textContent = cfg.configured ? ('模型 · ' + (cfg.model || '') + ' · ' + (cfg.provider || '')) : '模型未配置';

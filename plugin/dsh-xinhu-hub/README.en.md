@@ -1,32 +1,43 @@
-﻿# dsh-xinhu-hub · XINHU Digital Hub (DSH plugin) v1.0.6
+# XINHU Digital Hub · v1.1.0
 
-> [中文](README.md) | English
+> Local file index, workspaces, memory, bridge, single-thread chat archive, papers, novel mode — with a built-in zero-dependency CLI (`xinhu`). Data stays on your machine.
 
-One DSH plugin that installs the **XINHU Digital Hub** on your machine, starts it automatically and exposes 18 tools to the conversation.
+## What's new in v1.1.0
 
-## What you get
+- **Built-in CLI (`xinhu`)**: works right after unzipping; `xinhu init <dir>` adds a workspace and starts indexing; `status / search / read / recent / index / workspaces / memory / route / recall / thread / papers / novel / doctor / api`; every command supports `--json` for AI agents and scripts; commands auto-start the Hub in the background when needed.
+- **Launchers on every OS**: `xinhu.cmd`, `xinhu.ps1` (Windows), `xinhu` (macOS / Linux); `npm i -g .` also exposes `xinhu`.
+- **Node.js >= 22.5** (uses the built-in `node:sqlite`; Node 24 LTS recommended).
+- **DSH plugin payload sync**: `dsh-xinhu-hub` 1.1.0 refreshes `app/` from its bundled payload on install/upgrade without touching `data/`.
+- **Cleaner releases**: the package builder excludes `data/`, `*.bak*`, local `config.json`, logs, pid files and databases, then re-checks each zip and writes `.sha256`.
+- Compatible with DSH 0.3.0-rc.2 / 0.4.0-rc.2 (tested on 0.4.0-rc.2).
 
-- **Settings → Digital Hub / 数字中枢**: one package ships the host plugin and `client.js` (composer「中枢模式」, sidebar「记忆」, assistant quick actions, settings page). No separate UI package is needed.
-- **Auto-index**: on install / when the workspace list is empty, default workspaces are seeded and the first index runs; an incremental sync runs in the background (default every 300 s, `XINHU_HUB_AUTO_INDEX_SEC`).
-- **Automatic recovery**: stale `hub.pid` files from crashed processes are ignored and the Hub is started again.
-- **Fast cross-workspace bridge**: `files(path)` index + range queries keep `/api/bridge/status` around 0.6 s and `/api/memory` around 5 ms.
-- **DSH 0.2.x / 0.3.x** compatible (verified on DSH 0.3.0-rc.2, DeepSeek V4.1 1214). Bilingual settings UI follows the DSH language.
+## CLI quick start
 
-## Tools
+```bash
+xinhu init D:\my-project     # first run: add a workspace and start indexing (defaults to cwd)
+xinhu status                 # version, index, workspaces, memory
+xinhu search report --json   # full-text search, one JSON object on stdout
+xinhu read "D:\my-project\docs\plan.md" --max-chars 3000
+xinhu recent                 # recently indexed files
+xinhu doctor                 # self-check
+```
 
+Windows: `xinhu.cmd` or `xinhu.ps1`. macOS / Linux: `./xinhu`. Or run `node app/cli.mjs ...` directly. Use `--no-start` to forbid auto-start, `--port` / `XINHU_HUB_PORT` for the port, `--url` / `XINHU_HUB_URL` for the base URL. Full help: `xinhu --help`.
+
+## DSH plugin
+
+`dsh-xinhu-hub-1.1.0.zip` installs the Hub (`%USERPROFILE%\.dsh\xinhu-hub`), starts it on `http://127.0.0.1:4787`, adds the settings page **Digital Hub / 数字中枢** and 18 tools:
 `xinhu_hub_status`, `xinhu_hub_open`, `xinhu_hub_update`, `xinhu_thread_context`, `xinhu_thread_search`, `xinhu_thread_append`, `xinhu_files_search`, `xinhu_file_read`, `xinhu_papers_search`, `xinhu_novel_context`, `xinhu_novel_search`, `xinhu_bridge_route`, `xinhu_bridge_search`, `xinhu_bridge_recall`, `xinhu_bridge_import`, `xinhu_bridge_remember`, `xinhu_bridge_read`, `xinhu_bridge_open`.
 
-## Works with
+- Settings → 数字中枢 / Digital Hub, bilingual UI.
+- Auto-index and automatic GitHub Release updates (SHA256 digest required, rollback on failure).
+- Install: download `dsh-xinhu-hub-1.1.0.zip`, install it in DSH plugin manager, restart DSH once.
+- The plugin's hub directory also ships the CLI: `node %USERPROFILE%\.dsh\xinhu-hub\app\cli.mjs --help`.
 
-- **General Chat plugin** `dsh-arc-fishperson` 2.2.1+ (same shared memory, persona card and Hub 4787).
-- **Arc Bridge** `dsh-arc-bridge` 0.2.0+ (reads `hub-v0922.sqlite` and `/api/status`, `/api/search`, `/api/memory`).
-- **Arc Hub (legacy compat)** `dsh-arc-hub` 0.2.0+ (redirects `arc_hub_*` to the new Hub).
-- Persona plugin `dsh-douyin-browser-local` 1.5.2+ on DSH 0.3 (provides the Douyin settings entry).
+## Standalone
 
-## Install
+Download `XINHU-Hub-1.1.0.zip`, unzip, run `xinhu.cmd` (or `xinhu` on macOS/Linux) or `启动数字中枢.cmd`. No `npm install` needed: `node_modules` is bundled. Data lives in `data/` next to `app/`.
 
-Download `dsh-xinhu-hub-1.0.6.zip`, install it in DSH plugin manager, restart DSH once. Settings should show **Digital Hub / 数字中枢**, **Arc Bridge / 互通桥**, **Arc Chat / 通用聊天插件**, **Arc Hub / 弧梦中枢** and **Douyin / 刷抖音**.
+## Privacy
 
-## Boundaries
-
-Local only: data stays in `%DSH_HOME%/xinhu-hub/data`; no telemetry, no cloud upload; does not read personal chats unless you explicitly index those folders.
+Local only: no telemetry, no cloud upload; doesn't read personal chats unless you explicitly index those folders. The package excludes all runtime data, local configuration and machine-specific paths.

@@ -1,27 +1,30 @@
-# XINHU Digital Hub v1.0.4 - release package builder.
+# XINHU Digital Hub - release package builder.
 # ASCII-only on purpose: Windows PowerShell 5.1 reads .ps1 files with the
 # system ANSI codepage, so non-ASCII source text could be garbled.
 #
 # Usage:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tests\build-package.ps1
-#   powershell -NoProfile -ExecutionPolicy Bypass -File tests\build-package.ps1 -OutputPath C:\somewhere\XINHU-Hub-1.0.4.zip
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tests\build-package.ps1 -OutputDir C:\somewhere
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tests\build-package.ps1 -OutputPath C:\somewhere\XINHU-Hub-1.1.0.zip
+#   powershell -NoProfile -ExecutionPolicy Bypass -File tests\build-package.ps1 -SourcePath <dir> -NodeModulesPath <dir>
 #
-# Defaults:
-#   package root = parent directory of tests\
-#   output       = <parent of package root>\XINHU-Hub-1.0.4.zip
+# Builds two release assets (version read from package.json):
+#   XINHU-Hub-<version>.zip      standalone app (includes node_modules when available)
+#   dsh-xinhu-hub-<version>.zip  DSH plugin (payload/app refreshed from app/ + node_modules)
+# plus a .sha256 sidecar for each zip.
 #
-# Excluded from the release zip:
-#   data\ (runtime index / memory), VCS dirs, cache dirs,
-#   *.zip *.log *.tmp *.bak, *.sqlite / *.db, OS junk files.
-# node_modules\ is INCLUDED because v1.0.4 ships the offline PDF/DOCX
-# extractors; the package is still fully standalone after unzipping.
-# The script writes the zip, then re-opens it and refuses to finish if any
-# data/ database file somehow made it in.
+# Excluded from both zips:
+#   data\, .git\, caches, *.zip, *.log, *.tmp, *.bak, *.bak-*, *.pid,
+#   *.sqlite / *.db, .env*, and any local config.json (e.g. the plugin's
+#   per-machine config.json). The script re-opens each zip and refuses to
+#   finish if a forbidden file somehow made it in.
 
 [CmdletBinding()]
 param(
   [string]$SourcePath = '',
-  [string]$OutputPath = ''
+  [string]$OutputPath = '',
+  [string]$OutputDir = '',
+  [string]$NodeModulesPath = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -42,96 +45,165 @@ if (-not [System.IO.File]::Exists($pkgJsonPath)) {
   throw "package.json not found: $pkgJsonPath"
 }
 $pkg = Get-Content -LiteralPath $pkgJsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
-if ($null -eq $pkg.version) {
-  throw "package.json has no version field"
+if ($null -eq $pkg.version -or [string]::IsNullOrWhiteSpace([string]$pkg.version)) {
+  throw 'package.json has no version field'
 }
-if ($pkg.version -ne '1.0.4') {
-  throw "Unexpected package version '$($pkg.version)'; expected 1.0.4"
-}
+$version = [string]$pkg.version
+$pkgName = 'XINHU-Hub-' + $version
 
+$pluginDir = Join-Path $source 'plugin\dsh-xinhu-hub'
+$pluginJsonPath = Join-Path $pluginDir 'package.json'
+if (-not [System.IO.File]::Exists($pluginJsonPath)) {
+  throw "Plugin package.json not found: $pluginJsonPath"
+}
+$pluginPkg = Get-Content -LiteralPath $pluginJsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
+if ([string]$pluginPkg.version -ne $version) {
+  throw "Plugin version '$($pluginPkg.version)' does not match package version '$version'"
+}
+$pluginName = 'dsh-xinhu-hub-' + $version
+
+if ([string]::IsNullOrWhiteSpace($OutputDir)) {
+  if ([string]::IsNullOrWhiteSpace($OutputPath)) {
+    $OutputDir = Join-Path $source 'dist'
+  } else {
+    $OutputDir = Split-Path -Parent ([System.IO.Path]::GetFullPath($OutputPath))
+  }
+}
+$outDirFull = [System.IO.Path]::GetFullPath($OutputDir)
+if (-not [System.IO.Directory]::Exists($outDirFull)) {
+  [void][System.IO.Directory]::CreateDirectory($outDirFull)
+}
 if ([string]::IsNullOrWhiteSpace($OutputPath)) {
-  $parent = Split-Path -Parent $source
-  $leaf = Split-Path -Leaf $source
-  $OutputPath = Join-Path $parent ($leaf + '.zip')
+  $OutputPath = Join-Path $outDirFull ($pkgName + '.zip')
 }
 $output = [System.IO.Path]::GetFullPath($OutputPath)
-$outputDir = Split-Path -Parent $output
-if (-not [System.IO.Directory]::Exists($outputDir)) {
-  [void][System.IO.Directory]::CreateDirectory($outputDir)
+$pluginOutput = Join-Path $outDirFull ($pluginName + '.zip')
+
+if ([string]::IsNullOrWhiteSpace($NodeModulesPath)) {
+  $candidate = Join-Path $source 'node_modules'
+  if ([System.IO.Directory]::Exists($candidate)) { $NodeModulesPath = $candidate } else { $NodeModulesPath = '' }
+} else {
+  $NodeModulesPath = [System.IO.Path]::GetFullPath($NodeModulesPath)
 }
-if ([System.IO.File]::Exists($output)) {
-  [System.IO.File]::Delete($output)
+$hasNodeModules = ($NodeModulesPath -ne '') -and [System.IO.Directory]::Exists($NodeModulesPath)
+if (-not $hasNodeModules) {
+  Write-Warning 'node_modules not found: release zip will not include offline PDF/DOCX extractors.'
 }
 
-$excludedDirNames = @(
-  'data', '.git', '.svn', '.hg', 'dist',
-  '.cache', '__pycache__', '.tmp', 'tmp'
-)
+$excludedDirNames = @('data', '.git', '.svn', '.hg', 'dist', '.cache', '__pycache__', '.tmp', 'tmp', 'coverage', 'node_modules')
 $excludedFilePatterns = @(
-  '*.zip', '*.log', '*.tmp', '*.bak', '*.sqlite', '*.sqlite3', '*.db',
-  '*.db-wal', '*.db-shm', 'Thumbs.db', '.DS_Store'
+  '*.zip', '*.7z', '*.rar', '*.log', '*.tmp', '*.bak', '*.bak-*', '*.orig', '*.pid',
+  '*.sqlite', '*.sqlite-*', '*.db', '*.db-*', 'Thumbs.db', '.DS_Store', '.env', '.env.*'
 )
 
-$relativeFiles = New-Object 'System.Collections.Generic.List[string]'
-$stack = New-Object 'System.Collections.Generic.Stack[string]'
-$stack.Push($source)
-while ($stack.Count -gt 0) {
-  $dir = $stack.Pop()
-  foreach ($file in [System.IO.Directory]::GetFiles($dir)) {
-    $name = [System.IO.Path]::GetFileName($file)
-    $skip = $false
-    foreach ($pattern in $excludedFilePatterns) {
-      if ($name -like $pattern) { $skip = $true; break }
+function Test-ExcludedLeaf([string]$name) {
+  if ($name -ieq 'config.json') { return $true }
+  foreach ($pattern in $excludedFilePatterns) {
+    if ($name -like $pattern) { return $true }
+  }
+  return $false
+}
+
+function Copy-ReleaseTree([string]$from, [string]$to) {
+  [void][System.IO.Directory]::CreateDirectory($to)
+  foreach ($file in [System.IO.Directory]::GetFiles($from)) {
+    $leaf = [System.IO.Path]::GetFileName($file)
+    if (Test-ExcludedLeaf $leaf) { continue }
+    [System.IO.File]::Copy($file, (Join-Path $to $leaf), $true)
+  }
+  foreach ($sub in [System.IO.Directory]::GetDirectories($from)) {
+    $leaf = [System.IO.Path]::GetFileName($sub)
+    if ($excludedDirNames -contains $leaf) { continue }
+    Copy-ReleaseTree $sub (Join-Path $to $leaf)
+  }
+}
+
+function Copy-NodeModules([string]$targetRoot) {
+  if (-not $hasNodeModules) { return }
+  $dest = Join-Path $targetRoot 'node_modules'
+  if ([System.IO.Directory]::Exists($dest)) { [System.IO.Directory]::Delete($dest, $true) }
+  Copy-Item -LiteralPath $NodeModulesPath -Destination $dest -Recurse -Force
+}
+
+function Get-Sha256([string]$file) {
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  $stream = [System.IO.File]::OpenRead($file)
+  try {
+    return (($sha.ComputeHash($stream) | ForEach-Object { $_.ToString('x2') }) -join '')
+  } finally {
+    $stream.Dispose()
+    $sha.Dispose()
+  }
+}
+
+function Assert-Zip([string]$zipPath, [string[]]$required, [bool]$isPlugin) {
+  $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+  try {
+    $names = @($zip.Entries | ForEach-Object { $_.FullName.Replace([char]'\', [char]'/') })
+    $prefix = if ($isPlugin) { '' } else { $pkgName + '/' }
+    foreach ($rel in $required) {
+      if (-not ($names -contains ($prefix + $rel))) {
+        throw "Refusing to publish: missing entry $prefix$rel"
+      }
     }
-    if ($skip) { continue }
-    $rel = $file.Substring($source.Length).TrimStart([char]'\').Replace([char]'\', [char]'/')
-    $relativeFiles.Add($rel)
+    $bad = New-Object 'System.Collections.Generic.List[string]'
+    $patterns = @(
+      @{ re = '(^|/)data/'; note = 'runtime data' },
+      @{ re = '(^|/)\.git/'; note = '.git' },
+      @{ re = '\.(sqlite|sqlite3|db|db-wal|db-shm)$'; note = 'database' },
+      @{ re = '\.(zip|7z|rar|log|tmp|bak)$'; note = 'archive/log/temp' },
+      @{ re = '\.bak[:-]'; note = 'backup file' },
+      @{ re = '(^|/)config\.json$'; note = 'local config' },
+      @{ re = '(^|/)\.env(\.|$)'; note = 'env file' },
+      @{ re = '\.pid$'; note = 'pid file' },
+      @{ re = '(^|/)(Thumbs\.db|\.DS_Store)$'; note = 'OS junk' }
+    )
+    foreach ($name in $names) {
+      foreach ($rule in $patterns) {
+        if ($name -match $rule.re) { $bad.Add($name + ' (' + $rule.note + ')'); break }
+      }
+    }
+    if ($bad.Count -gt 0) {
+      throw ('Refusing to publish: forbidden entries in ' + [System.IO.Path]::GetFileName($zipPath) + ': ' + $bad[0])
+    }
+    return $names.Count
+  } finally {
+    $zip.Dispose()
   }
-  foreach ($sub in [System.IO.Directory]::GetDirectories($dir)) {
-    $subName = [System.IO.Path]::GetFileName($sub)
-    if ($excludedDirNames -contains $subName) { continue }
-    $stack.Push($sub)
-  }
-}
-if ($relativeFiles.Count -eq 0) {
-  throw "No files to package under $source"
-}
-$sorted = $relativeFiles.ToArray()
-[Array]::Sort($sorted, [System.StringComparer]::OrdinalIgnoreCase)
-
-$required = @('README.md', 'package.json', 'LICENSE', 'app/server.mjs', 'app/public/index.html')
-foreach ($rel in $required) {
-  if (-not ($sorted -contains $rel)) { throw "Required file missing: $rel" }
-}
-if (-not ($sorted | Where-Object { $_ -like 'app/public/favicon.*' })) {
-  throw 'Required file missing: app/public/favicon.svg'
-}
-if (-not ($sorted | Where-Object { $_ -like 'tests/*.ps1' })) {
-  throw 'Required file missing: tests/build-package.ps1'
-}
-if (-not ($sorted | Where-Object { $_ -like 'tests/*.mjs' })) {
-  throw 'Required file missing: tests/selftest.mjs'
 }
 
-$rootName = Split-Path -Leaf $source
 $stagingRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('xinhu-hub-pack-' + [System.Guid]::NewGuid().ToString('N'))
-$stagingPkg = Join-Path $stagingRoot $rootName
 try {
-  [void][System.IO.Directory]::CreateDirectory($stagingPkg)
-  foreach ($rel in $sorted) {
-    $srcFile = Join-Path $source ($rel.Replace([char]'/', [char]'\'))
-    $dstFile = Join-Path $stagingPkg ($rel.Replace([char]'/', [char]'\'))
-    $dstDir = [System.IO.Path]::GetDirectoryName($dstFile)
-    if (-not [System.IO.Directory]::Exists($dstDir)) {
-      [void][System.IO.Directory]::CreateDirectory($dstDir)
-    }
-    [System.IO.File]::Copy($srcFile, $dstFile, $true)
-  }
-  # ZipFile.CreateFromDirectory is what Compress-Archive uses on Windows
-  # PowerShell 5.1: UTF-8 names get the language-encoding flag set, and
-  # entries are rooted at <package folder>/. Same layout as the previous release.
+  # ---- standalone XINHU-Hub zip (single top folder) ----
+  $standaloneStage = Join-Path $stagingRoot ('standalone\' + $pkgName)
+  Copy-ReleaseTree $source $standaloneStage
+  Copy-NodeModules $standaloneStage
+  if ([System.IO.File]::Exists($output)) { [System.IO.File]::Delete($output) }
   [System.IO.Compression.ZipFile]::CreateFromDirectory(
-    $stagingRoot, $output, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+    (Join-Path $stagingRoot 'standalone'), $output, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+  $standaloneRequired = @(
+    'README.md', 'package.json', 'LICENSE', 'app/server.mjs', 'app/cli.mjs',
+    'app/public/index.html', 'app/public/favicon.svg', 'xinhu.cmd', 'xinhu.ps1', 'xinhu',
+    'tests/selftest.mjs', 'tests/build-package.ps1'
+  )
+  $standaloneCount = Assert-Zip $output $standaloneRequired $false
+
+  # ---- DSH plugin zip (entries at archive root, same layout as before) ----
+  $pluginStage = Join-Path $stagingRoot 'plugin'
+  Copy-ReleaseTree $pluginDir $pluginStage
+  $payloadApp = Join-Path $pluginStage 'payload\app'
+  if ([System.IO.Directory]::Exists($payloadApp)) { [System.IO.Directory]::Delete($payloadApp, $true) }
+  Copy-ReleaseTree (Join-Path $source 'app') $payloadApp
+  Copy-NodeModules $payloadApp
+  if ([System.IO.File]::Exists($pluginOutput)) { [System.IO.File]::Delete($pluginOutput) }
+  [System.IO.Compression.ZipFile]::CreateFromDirectory(
+    $pluginStage, $pluginOutput, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+  $pluginRequired = @(
+    'index.js', 'client.js', 'package.json', 'cordis.patch.yml', 'icon.svg', 'config.example.json',
+    'README.md', 'README.en.md', 'payload/version.json', 'payload/app/server.mjs', 'payload/app/cli.mjs',
+    'payload/app/public/index.html'
+  )
+  $pluginCount = Assert-Zip $pluginOutput $pluginRequired $true
 }
 finally {
   if ([System.IO.Directory]::Exists($stagingRoot)) {
@@ -139,34 +211,15 @@ finally {
   }
 }
 
-$zip2 = [System.IO.Compression.ZipFile]::OpenRead($output)
-try {
-  $entries = @($zip2.Entries)
-  $names = @($entries | ForEach-Object { $_.FullName.Replace([char]'\', [char]'/') })
-  $bad = @($names | Where-Object { $_ -match '(^|/)data/' })
-  if ($bad.Count -gt 0) {
-    throw ("Refusing to publish: data/ inside zip (" + $bad[0] + ")")
-  }
-  $databases = @($names | Where-Object { $_ -match '\.(sqlite|sqlite3|db|db-wal|db-shm)$' })
-  if ($databases.Count -gt 0) {
-    throw ("Refusing to publish: database file inside zip (" + $databases[0] + ")")
-  }
-  foreach ($rel in $required) {
-    if (-not ($names -contains ($rootName + '/' + $rel))) {
-      throw "Refusing to publish: missing entry $rootName/$rel"
-    }
-  }
-  $count = $entries.Count
-  $preview = @($names | Select-Object -First 12)
-  $hasMore = $names.Count -gt 12
-}
-finally {
-  $zip2.Dispose()
-}
+$hashStandalone = Get-Sha256 $output
+$hashPlugin = Get-Sha256 $pluginOutput
+[System.IO.File]::WriteAllText($output + '.sha256', $hashStandalone + '  ' + [System.IO.Path]::GetFileName($output))
+[System.IO.File]::WriteAllText($pluginOutput + '.sha256', $hashPlugin + '  ' + [System.IO.Path]::GetFileName($pluginOutput))
 
-$sizeKb = [math]::Round((Get-Item -LiteralPath $output).Length / 1024, 1)
-Write-Host ("Package built: {0}" -f $output)
-Write-Host ("Files: {0}   Size: {1} KB   Root: {2}/" -f $count, $sizeKb, $rootName)
-Write-Host 'Excluded: data\, node_modules\, VCS/cache dirs, zips, logs, sqlite/db files'
-foreach ($line in $preview) { Write-Host ('  ' + $line) }
-if ($hasMore) { Write-Host ("  ... and {0} more entries" -f ($count - 12)) }
+$sizeStandalone = [math]::Round((Get-Item -LiteralPath $output).Length / 1024, 1)
+$sizePlugin = [math]::Round((Get-Item -LiteralPath $pluginOutput).Length / 1024, 1)
+Write-Host ("Built: {0}  ({1} entries, {2} KB)" -f $output, $standaloneCount, $sizeStandalone)
+Write-Host ("  SHA256 {0}" -f $hashStandalone)
+Write-Host ("Built: {0}  ({1} entries, {2} KB)" -f $pluginOutput, $pluginCount, $sizePlugin)
+Write-Host ("  SHA256 {0}" -f $hashPlugin)
+Write-Host ("Version: {0}   Node modules included: {1}" -f $version, $hasNodeModules)

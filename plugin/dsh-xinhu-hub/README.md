@@ -2,12 +2,12 @@
 
 安装这个插件后：
 
-- 自动把内置的 **XINHU 数字中枢 v1.0.6** 部署到本机（默认 `%USERPROFILE%\.dsh\xinhu-hub`）
+- 自动把内置的 **XINHU 数字中枢 v1.1.0** 部署到本机（默认 `%USERPROFILE%\.dsh\xinhu-hub`）
 - 自动启动 Hub（`http://127.0.0.1:4787`），网页只作可选查看
 - Hub 能力直接变成 DSH 工具，不需要打开独立聊天窗口
 - 单线程模式：自动捕获 DSH 的 user/assistant 消息，按工作区存档；`xinhu_thread_context` 只取最近对话，`xinhu_thread_search` 只回旧片段
 - 内置论文库、小说模式和互通桥
-- 自动完成首次引导并**自动索引工作区**（默认优先索引 `legacyWorkspaceRoot`，没有时用 Hub 默认根目录；之后每 90 秒增量同步）
+- 自动完成首次引导并**自动索引工作区**（按 `legacyWorkspaceRoot` 或已选工作区；新安装可用 Hub 页面或 `xinhu init <目录>` 选目录）
 - 自带 DSH 对话入口（输入框下方「中枢模式」、侧栏「记忆」、助手消息快捷按钮）与 **设置 → 数字中枢** 页面；同时兼容 DSH 0.2.x / 0.3.x
 - 直接提供工具：
   - `xinhu_thread_context` / `xinhu_thread_search` / `xinhu_thread_append`
@@ -29,7 +29,7 @@
 
 ## 安装
 
-插件包：`dsh-xinhu-hub-1.0.6.zip`（GitHub Release `v1.0.6` 附件；已内置 UI 与设置页，不需要再单独装 `dsh-xinhu-hub-ui`）。
+插件包：`dsh-xinhu-hub-1.1.0.zip`（GitHub Release `v1.1.0` 附件；已内置 UI 与设置页，不需要再单独装 `dsh-xinhu-hub-ui`）。
 
 1. 解压到一个目录
 2. 在 DSH 插件管理里安装这个目录（或 `plugin_manager install_bundle` 指向目录）
@@ -46,6 +46,7 @@
 - 默认从 GitHub Release `499596849-jpg/arcdream-hub` 检查最新版本
 - 只接受名字匹配 `XINHU-Hub-*.zip` 且带 GitHub SHA256 digest 的资源
 - 下载、校验、替换 `app/`，保留 `data/`；启动失败会回滚
+- 更新包内如带 CLI（`app/cli.mjs`），更新后同样可用
 - 插件托管的 Hub 启动时跳过自动备份和自动增量索引，避免大索引拖住星图/接口；文件搜索仍用现有索引，需要刷新时在 Hub 里重建
 - 检查周期默认 6 小时；`xinhu_hub_update` 可手动检查/安装
 - 首次安装后 Hub 如果已经在运行，更新会先标记为可用，等下次冷启动/手动更新；不会在索引过程中强行重启
@@ -78,5 +79,5 @@
 
 ## 版本
 
-- 插件 v1.0.6
-- 内置 Hub v1.0.6
+- 插件 v1.1.0
+- 内置 Hub v1.1.0

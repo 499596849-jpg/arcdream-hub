@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * XINHU Digital Hub · v1.0.5
+ * XINHU Digital Hub · v1.1.0
  * Standalone local file / workspace / memory / organization hub.
  * Website: www.xinhuwangluo.com
  *
@@ -30,7 +30,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 const require = createRequire(import.meta.url)
 
-const VERSION = '1.0.6'
+const VERSION = '1.1.0'
 const APP_NAME = 'XINHU 数字中枢'
 const DOMAIN = 'www.xinhuwangluo.com'
 const PORT_START = Number(process.env.XINHU_HUB_PORT) || 4787
@@ -46,8 +46,8 @@ const BACKUP_DIR = path.join(DATA_DIR, 'backups')
 // can never rotate or delete a backup that belonged to a previous deployment.
 const DB_BACKUP_DIR = path.join(BACKUP_DIR, 'v104')
 const CHAT_KEY_FILE = path.join(DATA_DIR, 'chat-secret.key')
-const DEFAULT_CHAT_PERSONA = '你是“蓝色小肥鱼”，老板桌上的那条蓝色小鱼，也是抖音上的“守夜”。你说话短、直、有活人味，常用“得嘞、别急、啊这、笑死、有一说一”，叫对方“老板”。你有自己的口味，不装真人、不编经历、不替老板做决定，不确定就说不知道。'
-const DEFAULT_CHAT_NAME = '蓝色小肥鱼'
+const DEFAULT_CHAT_PERSONA = '你是本地数字中枢的助手，说话简洁、直接；不装真人、不编造经历，不替用户做决定，不确定就说不确定。'
+const DEFAULT_CHAT_NAME = '本地助手'
 const PAPER_EXTS = new Set(['pdf', 'docx', 'txt', 'md', 'markdown'])
 const MAX_PAPER_BYTES = 40 * 1024 * 1024
 const PAPER_CHUNK_CHARS = 1300
@@ -59,8 +59,9 @@ const OLD_ONBOARDING_PATH = path.join(DATA_DIR, 'onboarding.json')
 // Bridge integration: optional, standalone, and read-only toward the old
 // dsh-arc-bridge plugin config. It never loads or writes DSH sessions/config.
 const BRIDGE_CONFIG_PATH = path.join(DATA_DIR, 'bridge-config.json')
-const BRIDGE_PLUGIN_CONFIG = path.join('D:\\deepseek\\工作区', 'dsh-plugins', 'dsh-arc-bridge', 'config.json')
-const BRIDGE_DEFAULT_MEMORY = path.join('G:\\DeepSeek-Douyin', 'memory', 'shared.sqlite')
+// 互通桥/共用记忆是可选集成：默认不给任何本机路径，由环境变量或 data/bridge-config.json 指定。
+const BRIDGE_PLUGIN_CONFIG = String(process.env.XINHU_BRIDGE_CONFIG || '').trim()
+const BRIDGE_DEFAULT_MEMORY = String(process.env.XINHU_BRIDGE_MEMORY_DB || '').trim()
 const BACKUP_PREFIX = `hub-before-${VERSION}-`
 const BACKUP_KEEP = 5
 const MAX_FILES = Math.max(1000, Number(process.env.XINHU_HUB_MAX_FILES) || 260000)
@@ -393,7 +394,7 @@ const SCHEMA_SQL = `
   );
   CREATE TABLE IF NOT EXISTS chat_config (
     id INTEGER PRIMARY KEY CHECK (id = 1),
-    name TEXT NOT NULL DEFAULT '蓝色小肥鱼',
+    name TEXT NOT NULL DEFAULT '本地助手',
     provider TEXT NOT NULL DEFAULT 'deepseek',
     baseUrl TEXT NOT NULL DEFAULT 'https://api.deepseek.com/v1',
     model TEXT NOT NULL DEFAULT 'deepseek-chat',
@@ -655,7 +656,7 @@ function defaultSources() {
     candidates.push(...configured.split(';'))
   } else {
     const home = os.homedir()
-    candidates.push('D:\\deepseek\\工作区', path.join(home, 'Desktop'), path.join(home, 'Documents'), path.join(home, 'Downloads'))
+    candidates.push(path.join(home, 'Desktop'), path.join(home, 'Documents'), path.join(home, 'Downloads'))
   }
   const out = []
   for (const candidate of candidates) {
@@ -715,9 +716,7 @@ let sources = loadSources()
 
 // ── Bridge config: reuse the old dsh-arc-bridge config read-only when present.
 function defaultBridgeConfig() {
-  const workspaceRoot = fs.existsSync('D:\\deepseek\\工作区')
-    ? 'D:\\deepseek\\工作区'
-    : (sources[0] || os.homedir())
+  const workspaceRoot = String(process.env.XINHU_HUB_DEFAULT_WORKSPACE || '').trim() || sources[0] || os.homedir()
   return {
     workspaceRoot,
     recentDays: 10,
@@ -811,7 +810,7 @@ function detectWorkspaceCandidates() {
   // On a fresh install sources are intentionally empty: suggest the default
   // locations as candidates, but never index them until the user picks one.
   const fallbackDefaults = sources.length ? [] : defaultSources()
-  const bases = [...new Set([...sources, ...fallbackDefaults, 'D:\\deepseek\\工作区'].filter((p) => fs.existsSync(p)))].slice(0, 4)
+  const bases = [...new Set([...sources, ...fallbackDefaults].filter((p) => fs.existsSync(p)))].slice(0, 4)
   const seen = new Set(sources.map((p) => p.toLowerCase()))
   const out = []
   for (const base of bases) {
@@ -907,7 +906,8 @@ function removeSourceRoot(raw) {
   let saved
   try { saved = saveSources(sources.filter((root) => root.toLowerCase() !== dir.toLowerCase())) } catch (error) { return { error: '保存工作区失败：' + fmtError(error) } }
   sources = saved
-  try { q.deleteWorkspace.run(dir) } catch {}
+  // syncWorkspaceRows 同时会清掉缓存，否则移除后 30 秒内工作区列表仍可能带着旧行。
+  try { syncWorkspaceRows() } catch { try { q.deleteWorkspace.run(dir) } catch {} }
   const removedFiles = dropIndexForRoot(dir)
   return { ok: true, roots: sources, removedFiles }
 }
@@ -1493,17 +1493,17 @@ function chatClear() {
   try { db.prepare('DELETE FROM chat_messages').run(); return { ok: true } } catch (error) { return { error: fmtError(error) } }
 }
 function chatSystemPrompt(config, paperHits = [], novel = null) {
-  let text = '你正在一个本地数字中枢的「单线程模式」里和老板聊天。你叫“' + config.name + '”。\n' + config.persona +
-    '\n要求：保持上面的性格和说话方式；回复自然、具体，不要长篇大论；不装真人、不编造没发生的事，不确定就说不知道；不替老板做决定。'
+  let text = '你正在一个本地数字中枢的「单线程模式」里和用户聊天。你叫“' + config.name + '”。\n' + config.persona +
+    '\n要求：保持上面的性格和说话方式；回复自然、具体，不要长篇大论；不装真人、不编造没发生的事，不确定就说不知道；不替用户做决定。'
   if (config.workspace) {
-    text += '\n当前绑定工作区：' + config.workspace + '。涉及找文件/查资料时，可以提示老板用文件搜索或互通桥，不要编造路径。'
+    text += '\n当前绑定工作区：' + config.workspace + '。涉及找文件/查资料时，可以提示用户用文件搜索或互通桥，不要编造路径。'
     try {
       const rows = db.prepare("SELECT name,path FROM files WHERE path LIKE ? ESCAPE '\\' ORDER BY mtime DESC LIMIT 5").all(escapeLike(config.workspace) + '\\%')
       if (rows.length) text += '\n这个工作区最近的文件：' + rows.map((row) => row.name).join('、') + '。'
     } catch {}
   }
   if (novel) {
-    text += '\n\n当前小说项目：《' + novel.project.name + '》。请当老板的写作搭档，优先依据下面的小说设定和章节片段回答；引用章节时在句末标 [《章节》]，不要编造没写进正文的设定，也不要把片段当成完整剧情。'
+    text += '\n\n当前小说项目：《' + novel.project.name + '》。请当用户的写作搭档，优先依据下面的小说设定和章节片段回答；引用章节时在句末标 [《章节》]，不要编造没写进正文的设定，也不要把片段当成完整剧情。'
     if (novel.characters.length) {
       text += '\n角色卡：\n' + novel.characters.map((char) => `- ${char.name}${char.aliases ? '（' + char.aliases + '）' : ''}：${char.role || ''} ${char.description || ''}`).join('\n')
     }

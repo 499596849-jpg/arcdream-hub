@@ -1,23 +1,27 @@
 {
   "name": "xinhu-digital-hub",
-  "version": "1.0.6",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "XINHU 数字中枢 v1.0.6 · 可通过 DSH 工具直接调用：文件/论文/小说/单线程聊天检索；后台自动增量索引；星云首页仅作可选可视化。",
+  "description": "XINHU 数字中枢 v1.1.0 · 内置零依赖 CLI（xinhu）+ DSH 工具后端：文件/论文/小说/单线程聊天检索；后台自动增量索引；星云首页仅作可选可视化。",
   "homepage": "https://www.xinhuwangluo.com",
   "author": "XINHU · www.xinhuwangluo.com",
   "license": "MIT",
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=22.5.0"
   },
   "scripts": {
     "start": "node app/server.mjs",
+    "cli": "node app/cli.mjs",
     "selftest": "node tests/selftest.mjs",
-    "selfcheck": "node --check app/server.mjs",
+    "selfcheck": "node --check app/server.mjs && node --check app/cli.mjs",
     "pack": "powershell -NoProfile -ExecutionPolicy Bypass -File tests/build-package.ps1"
   },
   "dependencies": {
     "mammoth": "1.13.0",
     "pdf-parse": "1.1.1"
+  },
+  "bin": {
+    "xinhu": "app/cli.mjs"
   }
 }

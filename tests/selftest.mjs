@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * XINHU 数字中枢 v1.0.4 · 离线自检脚本（零第三方依赖）
+ * XINHU 数字中枢 v1.1.0 · 离线自检脚本（零第三方依赖）
  *
  * 设计原则：不碰真实工作区。
  * - 把整个包复制到临时目录（默认 %TEMP%\hub-selftest-*），只在副本里启动服务；
@@ -31,8 +31,9 @@ import { spawn, spawnSync } from 'node:child_process'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PKG_ROOT = path.resolve(__dirname, '..')
-const PKG_NAME = 'XINHU-Hub-1.0.4'
-const VERSION = '1.0.4'
+const PKG_META = JSON.parse(fs.readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8'))
+const PKG_NAME = 'XINHU-Hub-' + PKG_META.version
+const VERSION = String(PKG_META.version)
 const MAGIC = 'XINHU-SELFTEST-MAGIC-0922'
 const REPORT_NAME = 'selftest-report.txt'
 
@@ -406,8 +407,12 @@ const REQUIRED_ZIP_FILES = [
   'package.json',
   'LICENSE',
   'app/server.mjs',
+  'app/cli.mjs',
   'app/public/index.html',
   'app/public/favicon.svg',
+  'xinhu.cmd',
+  'xinhu.ps1',
+  'xinhu',
   'tests/selftest.mjs',
   'tests/build-package.ps1',
 ]
@@ -416,6 +421,10 @@ const ZIP_BAD_PATTERNS = [
   { re: /(^|\/)\.git\//, note: '.git' },
   { re: /\.(sqlite|sqlite3|db|db-wal|db-shm)$/i, note: '数据库文件' },
   { re: /\.(zip|7z|rar|log|tmp|bak)$/i, note: '压缩包/日志/临时文件' },
+  { re: /\.bak[:-]/i, note: '备份文件' },
+  { re: /(^|\/)config\.json$/i, note: '本机配置文件' },
+  { re: /(^|\/)\.env(\.|$)/i, note: '环境变量文件' },
+  { re: /\.pid$/i, note: '进程 pid 文件' },
   { re: /(^|\/)(Thumbs\.db|\.DS_Store)$/i, note: '系统垃圾文件' },
 ]
 
@@ -674,13 +683,15 @@ function printHelp() {
 
 async function runEnvironmentSection() {
   section('环境与准备')
-  await t('Node.js 版本满足要求（>=24）', () => {
-    const major = Number(String(process.versions.node).split('.')[0])
-    assert(major >= 24, `需要 Node.js 24+，当前 ${process.version}`)
+  await t('Node.js 版本满足要求（>=22.5）', () => {
+    const parts = String(process.versions.node).split('.').map(Number)
+    const major = parts[0] || 0
+    const minor = parts[1] || 0
+    assert(major > 22 || (major === 22 && minor >= 5), `需要 Node.js >= 22.5，当前 ${process.version}`)
     return process.version
   })
   await t('包目录结构完整', async () => {
-    const required = ['README.md', 'package.json', 'LICENSE', 'app/server.mjs', 'app/public/index.html', 'app/public/favicon.svg', 'tests/selftest.mjs', 'tests/build-package.ps1']
+    const required = ['README.md', 'package.json', 'LICENSE', 'app/server.mjs', 'app/cli.mjs', 'xinhu.cmd', 'xinhu.ps1', 'xinhu', 'app/public/index.html', 'app/public/favicon.svg', 'tests/selftest.mjs', 'tests/build-package.ps1']
     const missing = required.filter((rel) => !fs.existsSync(path.join(PKG_ROOT, rel)))
     assert(missing.length === 0, '缺少：' + missing.join(', '))
     const cmds = fs.readdirSync(PKG_ROOT).filter((name) => /\.cmd$/i.test(name))
@@ -735,7 +746,7 @@ async function runFreshScenario() {
 
   await t('启动日志显示纯净核心版', async () => {
     const text = readLogTail(fresh.logPath)
-    assert(/XINHU 数字中枢 v1\.0\.4/.test(text), '启动日志缺少版本横幅')
+    assert(text.includes('XINHU 数字中枢 v' + VERSION), '启动日志缺少版本横幅')
     assert(text.includes('纯净核心版'), '纯净新安装不应显示兼容模式')
     return '版本横幅 + 纯净核心版'
   })
@@ -1144,6 +1155,35 @@ async function runFreshScenario() {
     return `返回 ${r.status}`
   })
 
+  section('内置 CLI')
+  await t('CLI status / search / read 使用 --json 输出', async () => {
+    const cli = path.join(copyFresh, 'app', 'cli.mjs')
+    const runCli = (args) => {
+      const r = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', windowsHide: true, cwd: copyFresh, timeout: 30000 })
+      assert(r.status === 0, `CLI ${args.join(' ')} 退出码 ${r.status}：${String(r.stderr || r.stdout).slice(0, 200)}`)
+      try { return JSON.parse(r.stdout) } catch { throw new Error('CLI --json 输出不是 JSON：' + String(r.stdout).slice(0, 200)) }
+    }
+    const baseArgs = ['--url', fresh.base, '--no-start']
+    const st = runCli(['status', '--json', ...baseArgs])
+    assert(st.ok === true && st.version === VERSION, `CLI status 版本异常：${st.version}`)
+    assert(Number(st.files) === freshExpectedFiles, `CLI status files=${st.files}`)
+    const search = runCli(['search', MAGIC, '--json', '--limit', '5', ...baseArgs])
+    assert(Array.isArray(search.rows) && search.rows.some((row) => lower(path.resolve(row.path)) === lower(path.resolve(fixtureA, 'docs', 'hello.md'))), 'CLI search 没有命中 docs/hello.md')
+    const read = runCli(['read', path.join(fixtureA, 'docs', 'hello.md'), '--json', '--max-chars', '2000', ...baseArgs])
+    assert(String(read.text || '').includes(MAGIC), 'CLI read 没有读到正文')
+    return 'status / search / read 均返回单个 JSON 对象'
+  })
+  await t('CLI 帮助与未知命令', async () => {
+    const cli = path.join(copyFresh, 'app', 'cli.mjs')
+    const help = spawnSync(process.execPath, [cli, '--help'], { encoding: 'utf8', windowsHide: true, cwd: copyFresh, timeout: 20000 })
+    assert(help.status === 0 && help.stdout.includes('xinhu init'), 'CLI 帮助缺少用法')
+    const bad = spawnSync(process.execPath, [cli, 'no-such-command', '--json'], { encoding: 'utf8', windowsHide: true, cwd: copyFresh, timeout: 20000 })
+    assert(bad.status !== 0, '未知命令应返回非零退出码')
+    const parsed = JSON.parse(bad.stdout)
+    assert(parsed.ok === false, '未知命令 --json 应返回 ok:false')
+    return '帮助可用 · 错误码正确'
+  })
+
   section('停止全新安装副本')
   await t('停止服务且无残留', async () => {
     await stopServer(fresh)
@@ -1363,7 +1403,7 @@ async function runLegacyScenario() {
       assert(sha256File(path.join(copyLegacy, rel)) === legacyHashes[rel], `轮换时改动了旧备份：${rel}`)
     }
     const ownBackups = fs.readdirSync(ownBackupDir).filter((name) => name.endsWith('.sqlite'))
-    assert(ownBackups.every((name) => name.startsWith('hub-before-1.0.4-')), '新版备份文件名不在独立命名空间')
+    assert(ownBackups.every((name) => name.startsWith('hub-before-' + VERSION + '-')), '新版备份文件名不在独立命名空间')
     return `旧备份 ${oldBackups.length} 个全部保留 · 新备份 ${ownBackups.length} 个`
   })
   await t('第二次启动后旧资料仍零改动', async () => {

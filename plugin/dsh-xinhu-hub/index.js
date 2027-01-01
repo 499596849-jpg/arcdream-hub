@@ -8,7 +8,7 @@
  *   - 从 GitHub Release 自动检查并更新 Hub（SHA256 校验，失败回滚）
  *
  * 不读取 DSH 会话/账号/密钥；不修改 DSH profile。
- * 版本：1.0.5
+ * 版本：1.1.0
  */
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url'
 
 export const inject = ['tools', 'systemPrompt']
 
-const PLUGIN_VERSION = '1.0.6'
+const PLUGIN_VERSION = '1.1.0'
 const PACKAGE_DIR = path.dirname(fileURLToPath(import.meta.url))
 const CONFIG_FILE = path.join(PACKAGE_DIR, 'config.json')
 const PAYLOAD_DIR = path.join(PACKAGE_DIR, 'payload')
@@ -35,8 +35,8 @@ const DEFAULT_CONFIG = {
   allowUnverified: false,
   captureChat: true,
   threadContextLimit: 8,
-  legacyHubRoot: 'D:\\deepseek\\ArcDreamHub',
-  legacyWorkspaceRoot: 'D:\\deepseek\\工作区',
+  legacyHubRoot: '',
+  legacyWorkspaceRoot: '',
 }
 
 const JSON_OUTPUT = {
@@ -109,19 +109,29 @@ function copyDirSync(from, to) {
   }
 }
 function ensureInstalled() {
-  if (exists(serverFile()) && exists(path.join(appDir(), 'public', 'index.html'))) return { installed: false, version: localVersion() }
+  const payloadVersion = String(readJson(path.join(PAYLOAD_DIR, 'version.json'), {}).version || '0.0.0')
+  const coreReady = exists(serverFile()) && exists(path.join(appDir(), 'public', 'index.html'))
+  if (coreReady && !versionGt(payloadVersion, localVersion())) return { installed: false, version: localVersion() }
   if (!exists(path.join(PAYLOAD_DIR, 'app', 'server.mjs'))) throw new Error('插件内置 Hub payload 缺失')
+  const upgrading = coreReady
+  if (upgrading && managedHubPids().length) {
+    // 仅升级 app/（数据在 hubHome/data，不受影响）；先停旧 Hub，bootstrap 随后会启动新版本。
+    try { stopManagedHub() } catch {}
+  }
   fs.mkdirSync(state.hubHome, { recursive: true })
   const tmp = appDir() + '.installing-' + Date.now()
   copyDirSync(path.join(PAYLOAD_DIR, 'app'), tmp)
   if (exists(appDir())) {
-    const backup = appDir() + '.bak-' + Date.now()
-    try { fs.renameSync(appDir(), backup) } catch {}
+    const backup = appDir() + '.bak-' + (upgrading ? 'plugin-' : '') + Date.now()
+    try { fs.renameSync(appDir(), backup) } catch {
+      try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}
+      if (upgrading) return { installed: false, version: localVersion() }
+      throw new Error('无法备份旧的 Hub 程序目录')
+    }
   }
   fs.renameSync(tmp, appDir())
-  const payloadVersion = String(readJson(path.join(PAYLOAD_DIR, 'version.json'), {}).version || '0.0.0')
-  writeJson(versionFile(), { version: payloadVersion, installedAt: Date.now(), source: 'bundled' })
-  return { installed: true, version: payloadVersion }
+  writeJson(versionFile(), { version: payloadVersion, installedAt: Date.now(), source: upgrading ? 'bundled-upgrade' : 'bundled' })
+  return { installed: true, upgraded: upgrading, version: payloadVersion }
 }
 
 async function hubFetch(pathname, options = {}, timeoutMs = 4000) {
@@ -486,8 +496,9 @@ function legacySearch(q, limit) {
     db = new DatabaseSync(dbFile, { readOnly: true })
     db.exec('PRAGMA busy_timeout=2000')
     const like = '%' + String(q).replace(/[\\%_]/g, '\\$&') + '%'
-    const prefix = path.join(state.config.legacyWorkspaceRoot || 'D:\\deepseek\\工作区') + path.sep
-    const prefixLike = prefix.replace(/[\\%_]/g, '\\$&') + '%'
+    const legacyRoot = state.config.legacyWorkspaceRoot ? path.resolve(state.config.legacyWorkspaceRoot) : ''
+    const prefix = legacyRoot ? legacyRoot.replace(/[\\/]+$/, '') + path.sep : ''
+    const prefixLike = prefix ? prefix.replace(/[\\%_]/g, '\\$&') + '%' : '%'
     const rows = db.prepare("SELECT path,name,dir,ext,size,mtime,root,project FROM files WHERE (name LIKE ? ESCAPE '\\' OR path LIKE ? ESCAPE '\\') AND path LIKE ? ESCAPE '\\' ORDER BY mtime DESC LIMIT ?").all(like, like, prefixLike, Math.max(1, Math.min(50, Number(limit) || 20)))
     return {
       ok: true,

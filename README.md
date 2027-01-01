@@ -1,17 +1,19 @@
-# XINHU 数字中枢 · v1.0.6
+# XINHU 数字中枢 · v1.1.0
 
 > 本地文件、工作区、记忆、整理、互通桥、单线程聊天、论文库、小说模式；优先通过 DSH 工具调用，网页只作可选查看。  
+> 内置零依赖命令行 **`xinhu`**：终端 / 脚本 / AI 助手都能直接用。  
 > 数据不出本机。  
 > 官方域名：**www.xinhuwangluo.com**
 
 
-## v1.0.6 更新（2026-12-21）
+## v1.1.0 更新（2027-01-01）
 
-- **DSH 0.3 / DeepSeek V4.1 1214 兼容**：`dsh-xinhu-hub` 1.0.6 可直接装进 DSH 0.3.0-rc.2。
-- **安装后设置里自动出现「数字中枢」**：UI 合进 `dsh-xinhu-hub` 插件包（`client.js`），不再需要单独装 `dsh-xinhu-hub-ui`；对话入口（中枢模式 / 侧栏记忆 / 助手快捷按钮）和 **设置 → 数字中枢** 一起装上就有。
-- **自动索引**：插件不再用 `XINHU_HUB_NO_AUTO_INDEX=1` 关掉索引；首次引导自动播种默认工作区并触发首轮索引，之后每 90 秒增量同步（`XINHU_HUB_AUTO_INDEX_SEC` 可调）。旧安装若工作区列表为空，会自动补默认工作区。
-- **Hub 1.0.6**：合并了后台增量索引与工作区列表缓存补丁；状态 `/api/status` 可见 `autoIndex`。
-- 升到 0.3 的 DSH 请同时把伪人插件 `dsh-douyin-browser-local` 升到 **1.5.2+**，设置里才会出现「刷抖音」。
+- **内置 CLI（`xinhu`）**：零依赖、解压即用；`xinhu init <目录>` 加入工作区并开始索引；`status / search / read / recent / index / workspaces / memory / route / recall / thread / papers / novel / doctor / api` 全套命令；每条命令都支持 `--json`，方便 AI 助手和脚本解析；Hub 没开时需要的命令会自动在后台拉起。
+- **三平台启动器**：Windows `xinhu.cmd` / `xinhu.ps1`，macOS / Linux `xinhu`；也可 `npm i -g .` 后直接 `xinhu`。
+- **Node.js >= 22.5**：只用内置 `node:sqlite`，不再要求 Node 24（推荐 24 LTS）。
+- **DSH 插件同步**：`dsh-xinhu-hub` 1.1.0 安装或升级时会把内置 Hub 的 `app/` 同步到最新（`data/` 不动），老用户升级插件后也能直接拿到 CLI。
+- **发布包更干净**：打包脚本自动排除 `data/`、`*.bak*`、本机 `config.json`、日志、pid、数据库，并逐个 zip 复检、生成 `.sha256`。
+- 兼容 DSH 0.3.0-rc.2 / 0.4.0-rc.2（已在 0.4.0-rc.2 上实测）。
 
 ## 插件截图
 
@@ -45,11 +47,11 @@
 
 ## 这一版做了什么
 
-v1.0.6 从「只能搜文件」升级成真正的本地数字中枢：
+v1.1.0 从「只能搜文件」升级成真正的本地数字中枢：
 
 - **星图首页**：默认打开就是可交互的本地星图；工作区变星点、文件变星尘，实时星图统计、认路入口、最近活动；支持鼠标视差、节点悬停/点击和移动端
 - **单线程模式**：按工作区自动归档 DSH 的 user/assistant 消息；`xinhu_thread_context` 只取最近对话，`xinhu_thread_search` 只回旧片段，避免重复塞历史
-- **单线程聊天网页**：一个工作区、一条长期会话；支持鱼名 / 人格 / 工作区 / OpenAI 兼容模型配置，作为可选备用入口
+- **单线程聊天网页**：一个工作区、一条长期会话；支持助手名 / 人格 / 工作区 / OpenAI 兼容模型配置，作为可选备用入口
 - **小说模式**：项目绑定、章节导入检索、角色卡、时间线、伏笔清单、名字一致性检查；聊天自动带当前小说设定和章节引用
 - **论文库**：PDF / DOCX / TXT / MD 导入后抽取正文、按段落和章节切块；搜关键词直接出片段、出处和论文名
 - **文件搜索**：文件名、路径、正文全文检索；预览文本、代码、图片、视频、音频；PDF 按安全下载 / 系统打开处理
@@ -94,7 +96,7 @@ v1.0.6 从「只能搜文件」升级成真正的本地数字中枢：
 
 ### 方式一：双击
 
-1. 装 **Node.js 24 或更高**（本版用到 Node 自带的 `node:sqlite`）
+1. 装 **Node.js 22.5 或更高**（推荐 24 LTS；本版用到 Node 自带的 `node:sqlite`）
 2. 双击 **`启动数字中枢.cmd`**
 3. 浏览器自动打开 `http://127.0.0.1:4787/`
 4. 首次按向导选工作区，然后自动建索引
@@ -119,6 +121,22 @@ npm start
 - 只监听 `127.0.0.1`
 - 排障时可以设环境变量 `XINHU_HUB_NO_BROWSER=1`，启动后不自动开浏览器
 
+### 方式四（推荐给 AI 助手 / 脚本）：内置 CLI
+
+```bash
+xinhu init D:\my-project      # 首次：把目录加入工作区并开始索引（不写目录=当前目录）
+xinhu status                  # 版本、索引、工作区、记忆概况
+xinhu search 周报 --json       # 全文检索，返回一个 JSON 对象
+xinhu read "D:\my-project\docs\plan.md" --max-chars 3000
+xinhu recent                  # 最近索引到的文件
+xinhu doctor                  # 自检
+```
+
+- Windows 用 `xinhu.cmd` 或 `xinhu.ps1`；macOS / Linux 用 `./xinhu`；也可直接 `node app/cli.mjs ...`
+- Hub 没开时，需要它的命令会自动在后台拉起（`--no-start` 可禁止）
+- 给 AI 助手：所有命令加 `--json` 拿结构化结果；先 `status`，再 `search` / `read`，不要一次读整份长文
+- 完整命令：`xinhu --help`；端口 `--port` 或 `XINHU_HUB_PORT`，地址 `--url` 或 `XINHU_HUB_URL`
+
 ## 九个区域
 
 ### 星图首页
@@ -136,8 +154,8 @@ npm start
 
 给“养鱼”陪聊用的单线程模式：
 
-- 一个工作区、一条长期会话；默认鱼名“蓝色小肥鱼”，可改成任意鱼
-- 顶栏导航 `💬 单线程` 进入；左侧显示鱼名 / 工作区 / 消息数
+- 一个工作区、一条长期会话；默认助手名“本地助手”，可改成任意名字
+- 顶栏导航 `💬 单线程` 进入；左侧显示助手名 / 工作区 / 消息数
 - 支持 DeepSeek / OpenAI / 自定义 OpenAI 兼容接口：Base URL、模型名、API Key
 - Key 只保存在本机：`data/chat-secret.key` 本地密钥 + AES-256-GCM 加密 `data/hub-v0922.sqlite`
 - 消息落 SQLite，刷新 / 重启后继续；可清空会话
@@ -213,7 +231,7 @@ npm start
 
 内置旧 `dsh-arc-bridge` 的核心能力，但**独立运行**：
 
-- **最近工作区**：按旧桥配置的 `workspaceRoot`、`recentDays`、`maxWorkspaces` 和 notes/aliases 展示；
+- **最近工作区**：按桥配置的 `workspaceRoot`、`recentDays`、`maxWorkspaces` 和 notes/aliases 展示；
   可加入索引、打开目录、直接搜文件
 - **认路**：一句人话匹配工作区名称、别名、用途、路径和索引文件名，返回最可能的工作区和样例文件
 - **共用记忆召回**：只读打开旧桥配置里的 `memoryDbPath`，默认排除 QQ 来源；可把结果收进本版记忆区（只读锁定）
@@ -282,20 +300,23 @@ node tests/selftest.mjs
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\build-package.ps1
 ```
 
-- 默认输出到包目录上一级：`XINHU-Hub-1.0.6.zip`
-- 自动排除 `data/`、数据库、日志、临时文件
-- 成品可再验一次：`node tests/selftest.mjs --zip-only "..\XINHU-Hub-1.0.6.zip"`
+- 默认输出到 `dist/`：`XINHU-Hub-<版本>.zip`（独立版）和 `dsh-xinhu-hub-<版本>.zip`（DSH 插件版），各带 `.sha256`
+- 自动排除 `data/`、数据库、日志、临时文件、`*.bak*`、本机 `config.json`、`.env*`、pid
+- `node_modules` 从源码目录（或 `-NodeModulesPath`）带入，保证离线解析 PDF/DOCX
+- 成品可再验一次：`node tests/selftest.mjs --zip-only "dist\XINHU-Hub-1.1.0.zip"`
 
 ## 目录
 
 ```text
-XINHU-Hub-1.0.6/
+XINHU-Hub-1.1.0/
 ├─ 启动数字中枢.cmd
 ├─ 创建桌面快捷方式.cmd
+├─ xinhu.cmd / xinhu.ps1 / xinhu     CLI 启动器（Windows / PowerShell / POSIX）
 ├─ package.json
-├─ README.md
+├─ README.md / README.en.md
 ├─ LICENSE
 ├─ app/
+│  ├─ cli.mjs            内置零依赖 CLI
 │  ├─ server.mjs
 │  └─ public/index.html
 ├─ tests/
@@ -313,15 +334,16 @@ XINHU-Hub-1.0.6/
 
 ## 版本
 
-- 当前版本：**v1.0.6**
+- 当前版本：**v1.1.0**
 - 域名署名：**www.xinhuwangluo.com**
-- 独立版本：**不接入 DSH**
-- 改动记录：v1.0.6 = DSH 工具直连（文件/论文/小说/单线程聊天存档，自动捕获、紧凑检索省 token） + 小说模式 + 论文库 + 星云网页
+- 独立版本：**不接入 DSH 也能用**（网页 + CLI；装 DSH 插件后额外获得 18 个工具）
+- 改动记录：v1.1.0 = 内置 CLI（`xinhu`，全部命令可 `--json`，自动拉起 Hub）+ DSH 插件 payload 同步 + 发布包纯净性加固
+- 上一版 v1.0.6 = DSH 工具直连 + 小说模式 + 论文库 + 星云网页
 
 
 ## 插件卡片与工具说明
 
-v1.0.6 的 `dsh-xinhu-hub` 插件包内置 `locale/zh.json` / `locale/en.json`，DSH「设置 → 插件」显示标题「XINHU 数字中枢」和简介。
+v1.1.0 的 `dsh-xinhu-hub` 插件包内置 `locale/zh.json` / `locale/en.json`，DSH「设置 → 插件」显示标题「XINHU 数字中枢」和简介。
 
 注册 18 个工具，按用途分组：
 

@@ -1,0 +1,4 @@
+#!/bin/sh
+# XINHU Digital Hub CLI launcher (Linux / macOS)
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec node "$DIR/app/cli.mjs" "$@"
