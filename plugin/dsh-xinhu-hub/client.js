@@ -1,10 +1,10 @@
 window.__ModuleLoader__.load({
-  id: 'dsh-xinhu-hub-ui',
+  id: 'dsh-xinhu-hub',
   factory(require) {
     const React = require('react')
     const h = React.createElement
 
-    const NS = 'dsh-xinhu-hub-ui'
+    const NS = 'dsh-xinhu-hub'
     const HUB_BASE = 'http://127.0.0.1:4787/'
     const PANEL_ID = 'xinhu-hub-memory'
     const MODES = ['starmap', 'novel', 'papers', 'memory', 'bridge', 'files']
