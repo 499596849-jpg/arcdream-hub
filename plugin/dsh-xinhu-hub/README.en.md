@@ -11,6 +11,27 @@
 - **Cleaner releases**: the package builder excludes `data/`, `*.bak*`, local `config.json`, logs, pid files and databases, then re-checks each zip and writes `.sha256`.
 - Compatible with DSH 0.3.0-rc.2 / 0.4.0-rc.2 (tested on 0.4.0-rc.2).
 
+## Memory benchmark (self-test)
+
+Self-test on the **sealed split** of the [Chinese Companion Memory Benchmark 2.2](https://github.com/Ornn8/chat-memory-benchmark) (short-chat 1107 questions, long-chat 1077 questions, natural-use 536 probes; two synthetic personas, ~7000 / ~5400 turns; score and cost ranked together):
+
+| Board | A (95% CI) | C (CNY) | Cost adj. | S |
+|---|---|---:|---:|---:|
+| Short chat (M01) | 37.12 (32.88–41.09) | 1.858 | −2.19 | 34.93 |
+| Long chat (M02) | 40.86 (36.60–45.11) | 7.855 | −2.17 | 38.69 |
+| Natural-use memory | 49.79 (43.95–55.25) | 4.345 | +4.21 | 54.00 |
+| **Overall** | weighted A 44.39 | | | **45.4** |
+
+- **Overall S 45.4 — 7th of 15** among the 14 sealed-split contest systems plus this self-test (above dsh-memory-keeper 44.4; below reference lines Qwen base 48.7 and BM25+recent-6 46.9).
+- Natural-use board: recall rate 31.9%, restraint 93.5%, fabrication 1.9% (floor 5% / 70%, passed); no leaks, no tail contamination.
+- Reference: 545 / 714 (76.3%) on the 1.0 six-persona set, roughly 14th of 33 on the same paper.
+- **Not an official score.** The 2.2 contest ended in Dec 2026 and the sealed questions were published afterwards. Our self-test used a locally built metering gateway wired directly to `deepseek-flash` (temperature 0, thinking disabled, same judge prompt as the official harness), official C_ref values and scoring formula. The tested memory system is a standalone adapter built along the same shared-memory ideas (BM25 recall + last 6 turns + correction synonyms + memory prompt; zero model calls) — **not the plugin wired into the official gateway**. Details: [docs/benchmark-2.2.md](docs/benchmark-2.2.md).
+
+## Open source
+
+- Repo: https://github.com/499596849-jpg/arcdream-hub (MIT; `app/` hub, `xinhu` CLI, `plugin/dsh-xinhu-hub` plugin source, `plugins/` bridge and town plugins)
+- Releases: `XINHU-Hub-1.1.0.zip` (standalone, CLI + offline PDF/DOCX extractors) and `dsh-xinhu-hub-1.1.0.zip` (DSH plugin, 18 tools)
+
 ## CLI quick start
 
 ```bash
