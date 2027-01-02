@@ -27,6 +27,8 @@ Self-test on the **sealed split** of the [Chinese Companion Memory Benchmark 2.2
 - Reference: 545 / 714 (76.3%) on the 1.0 six-persona set, roughly 14th of 33 on the same paper.
 - **Not an official score.** The 2.2 contest ended in Dec 2026 and the sealed questions were published afterwards. Our self-test used a locally built metering gateway wired directly to `deepseek-flash` (temperature 0, thinking disabled, same judge prompt as the official harness), official C_ref values and scoring formula. The tested memory system is a standalone adapter built along the same shared-memory ideas (BM25 recall + last 6 turns + correction synonyms + memory prompt; zero model calls) — **not the plugin wired into the official gateway**. Details: [docs/benchmark-2.2.md](docs/benchmark-2.2.md).
 
+**v2.2 adapter (not rerun on sealed yet):** see [benchmark/README.md](benchmark/README.md). Fixes the `NAT22-` natural-board prompt bug (86% of sealed natural probes), adds recency weighting, larger top-k/aggregate retrieval and prompt refinements. Offline dev evidence hit 70.2% / 46.7% (first version 65.6% / 39.3%); projected overall 48–50 by dev deltas — a prediction, not a measured score. The sealed self-test remains **45.4 (7th / 15)** until rerun.
+
 ## Open source
 
 - Repo: https://github.com/499596849-jpg/arcdream-hub (MIT; `app/` hub, `xinhu` CLI, `plugin/dsh-xinhu-hub` plugin source, `plugins/` bridge and town plugins)
